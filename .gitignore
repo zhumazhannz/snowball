@@ -1,0 +1,21 @@
+# Personal bank statements — never commit
+*.pdf
+DEBT/
+gold_statement.pdf
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# Dependencies and build output
+node_modules/
+lessons-video/out/
+lessons-video/build/
+
+# Downloaded third-party plugin (see README for the link)
+remotion-plugin/
+
+# OS files
+Thumbs.db
+.DS_Store

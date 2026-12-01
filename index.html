@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowball — бюджет и рассрочки студента</title>
+<style>
+  :root{
+    --ink:#1e2a27; --ink-2:#2a3833; --cream:#f2ede3; --sand:#e6dfcf; --paper:#faf7f1;
+    --mint:#8fd1b0; --green:#2e6b4f; --rust:#a84b2f; --orange:#d9925f; --amber:#c9962e;
+    --muted:#5d6b66; --line:#d6cfbf;
+    --font:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);color:var(--ink);background:var(--sand);line-height:1.45;-webkit-font-smoothing:antialiased;min-height:100vh}
+  button,input,select{font:inherit;color:inherit}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* header */
+  header.top{background:var(--ink);color:var(--cream)}
+  header.top .bar{max-width:1180px;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+  .logo{font-weight:700;font-size:19px;display:flex;align-items:center;gap:10px;white-space:nowrap}
+  .logo i{width:14px;height:14px;border-radius:50%;background:var(--mint);display:inline-block}
+  .month-pick{display:flex;align-items:center;gap:6px}
+  .month-pick button{background:none;border:1px solid rgba(242,237,227,.3);color:var(--cream);width:32px;height:32px;cursor:pointer;border-radius:2px}
+  .month-pick button:hover{border-color:var(--mint)}
+  .month-pick span{min-width:140px;text-align:center;font-weight:600;text-transform:capitalize}
+  nav.tabs{max-width:1180px;margin:0 auto;padding:0 24px;display:flex;gap:4px;overflow-x:auto}
+  nav.tabs button{background:none;border:none;color:rgba(242,237,227,.65);padding:14px 16px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600}
+  nav.tabs button:hover{color:var(--cream)}
+  nav.tabs button.on{color:var(--cream);border-bottom-color:var(--mint)}
+
+  main{max-width:1180px;margin:0 auto;padding:32px 24px 80px}
+  .view{display:none}.view.on{display:block}
+  h2{font-weight:400;font-size:clamp(28px,3.4vw,40px);letter-spacing:-.015em;margin:4px 0 24px;line-height:1.1}
+  h3{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--green);margin-bottom:14px}
+  .dark h3{color:var(--mint)}
+  .eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+
+  .grid{display:grid;gap:18px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g2{grid-template-columns:1fr 1fr}
+  .g32{grid-template-columns:1.4fr 1fr}
+  @media(max-width:960px){.g4{grid-template-columns:1fr 1fr}.g2,.g32{grid-template-columns:1fr}}
+  @media(max-width:520px){.g4{grid-template-columns:1fr}}
+
+  .card{background:var(--paper);border:1.5px solid var(--ink);padding:22px}
+  .card.dark{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+  .kpi small{display:block;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .card.dark.kpi small{color:rgba(242,237,227,.6)}
+  .kpi .v{font-size:clamp(26px,3vw,36px);letter-spacing:-.01em;line-height:1.1}
+  .kpi .s{font-size:14px;color:var(--muted);margin-top:6px}
+  .card.dark.kpi .s{color:rgba(242,237,227,.7)}
+  .kpi.good .v{color:var(--green)} .card.dark.kpi.good .v{color:var(--mint)}
+  .kpi.bad .v{color:var(--rust)} .card.dark.kpi.bad .v{color:var(--orange)}
+
+  .alert{padding:14px 18px;border-left:4px solid var(--orange);background:var(--paper);margin-bottom:18px}
+  .alert.ok{border-left-color:var(--green)}
+  .alert.red{border-left-color:var(--rust)}
+
+  /* forms */
+  form.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .f{display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px}
+  .f label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .dark .f label{color:rgba(242,237,227,.6)}
+  .f input,.f select{padding:10px 11px;border:1px solid var(--line);background:#fff;border-radius:2px;color:var(--ink)}
+  .f input:focus,.f select:focus{outline:none;border-color:var(--green)}
+  .btn{padding:11px 18px;border:1.5px solid var(--ink);background:var(--ink);color:var(--cream);cursor:pointer;font-weight:600;border-radius:2px;white-space:nowrap}
+  .btn:hover{background:var(--green);border-color:var(--green)}
+  .btn.mint{background:var(--mint);border-color:var(--mint);color:var(--ink)}
+  .btn.mint:hover{filter:brightness(1.05)}
+  .btn.ghost{background:transparent;color:var(--ink)}
+  .btn.ghost:hover{background:var(--ink);color:var(--cream)}
+  .dark .btn.ghost,.welcome .btn.ghost{color:var(--cream);border-color:var(--cream)}
+  .dark .btn.ghost:hover,.welcome .btn.ghost:hover{background:var(--cream);color:var(--ink)}
+  .btn.sm{padding:6px 12px;font-size:14px}
+
+  /* tables */
+  table.t{width:100%;border-collapse:collapse}
+  table.t th{text-align:left;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 8px;border-bottom:1.5px solid var(--ink)}
+  table.t td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.t td.r,table.t th.r{text-align:right}
+  table.t tr.done td{opacity:.5}
+  table.t input.inline{width:100%;max-width:130px;padding:6px 8px;border:1px solid transparent;background:transparent;text-align:right;border-radius:2px}
+  table.t input.inline:hover{border-color:var(--line)}
+  table.t input.inline:focus{outline:none;border-color:var(--green);background:#fff}
+  .x{background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;padding:2px 8px;line-height:1}
+  .x:hover{color:var(--rust)}
+  .empty{color:var(--muted);padding:18px 0;text-align:center}
+  .tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:2px;background:var(--sand)}
+  .tag.soon{background:#f6dcc8;color:var(--rust)}
+  .tag.ok{background:#d6eee1;color:var(--green)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:0}
+
+  /* progress */
+  .prog{margin-bottom:14px}
+  .prog .lbl{display:flex;justify-content:space-between;font-size:15px;margin-bottom:5px;gap:10px}
+  .prog .lbl span:last-child{color:var(--muted)}
+  .prog .track{height:10px;background:var(--sand);border-radius:2px;overflow:hidden}
+  .prog .fill{height:100%;transition:width .3s}
+  .prog.over .lbl span:last-child{color:var(--rust);font-weight:700}
+
+  /* stack + bars */
+  .stack{display:flex;height:30px;border-radius:2px;overflow:hidden;background:rgba(242,237,227,.1);margin:14px 0 10px}
+  .stack div{height:100%}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+  .bars{display:flex;align-items:flex-end;gap:6px;height:180px;margin-top:10px;border-bottom:1.5px solid var(--ink)}
+  .bars .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .bars .b div{width:100%;background:var(--green);min-height:2px;transition:height .3s}
+  .bars .b.over div{background:var(--orange)}
+  .bars .b span{font-size:11px;color:var(--muted);margin-top:4px}
+  .barlbl{display:flex;gap:6px}
+  .barlbl span{flex:1;text-align:center;font-size:11px;color:var(--muted);padding-top:4px;text-transform:capitalize}
+  .limitline{position:relative}
+
+  .verdict{margin-top:18px;padding:18px;border-left:4px solid var(--mint);background:var(--ink-2)}
+  .verdict.warn{border-left-color:var(--amber)}
+  .verdict.bad{border-left-color:var(--orange)}
+  .verdict b{font-size:18px}
+  .big{font-size:clamp(38px,5vw,56px);line-height:1;letter-spacing:-.02em;color:var(--mint)}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+  .kv div{border-top:1px solid rgba(242,237,227,.22);padding-top:8px}
+  .kv small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.6}
+  .kv span{font-size:21px}
+
+  .hint{font-size:14px;color:var(--muted);margin-top:10px}
+  .welcome{background:var(--ink);color:var(--cream);padding:30px;margin-bottom:22px;display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;align-items:center}
+  .welcome p{max-width:640px;opacity:.85;margin-top:8px}
+  .welcome .acts{display:flex;gap:10px;flex-wrap:wrap}
+  .mt{margin-top:18px}
+  footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  footer button{background:none;border:none;color:var(--green);cursor:pointer;text-decoration:underline;font-size:13px;margin-left:12px}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:var(--cream);padding:12px 20px;border-left:3px solid var(--mint);transition:transform .25s;z-index:50}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* statement */
+  table.t td.num{white-space:nowrap}
+  .drop{display:block;border:2px dashed var(--ink);background:var(--paper);padding:44px 24px;text-align:center;cursor:pointer;transition:background .15s}
+  .drop:hover,.drop.over{background:#fff;border-color:var(--green)}
+  .drop b{font-size:22px;font-weight:400;display:block;margin-bottom:6px}
+  .drop p{color:var(--muted)}
+  .hbar{display:grid;grid-template-columns:190px 1fr 120px;gap:12px;align-items:center;margin-bottom:10px;font-size:15px}
+  .hbar .tr{height:16px;background:var(--sand);border-radius:2px;overflow:hidden}
+  .hbar .tr div{height:100%}
+  .hbar .r{text-align:right;font-variant-numeric:tabular-nums}
+  .hbar small{color:var(--muted)}
+  @media(max-width:600px){.hbar{grid-template-columns:120px 1fr 90px;font-size:13px}}
+  .insights{list-style:none}
+  .insights li{padding:14px 0 14px 34px;border-bottom:1px solid rgba(242,237,227,.18);position:relative}
+  .insights li::before{content:attr(data-i);position:absolute;left:0;top:13px;font-size:18px}
+  .insights li b{color:var(--mint)}
+  .days{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1.5px solid var(--ink)}
+  .days div{flex:1;background:var(--green);min-height:1px}
+  .days div.hi{background:var(--orange)}
+  .scroll{max-height:460px;overflow:auto}
+  table.t select.mini{padding:5px 6px;border:1px solid var(--line);background:#fff;font-size:14px;max-width:190px}
+  .pos{color:var(--green)} .neg{color:var(--ink)}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .filters button{border:1px solid var(--line);background:#fff;padding:5px 11px;cursor:pointer;font-size:13px;border-radius:2px}
+  .filters button.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+
+  /* reminder bar */
+  .rembar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f6dcc8;border-left:4px solid var(--rust);padding:12px 18px;margin-bottom:22px}
+  .rembar.soft{background:var(--paper);border-left-color:var(--amber)}
+  .rembar span{flex:1;min-width:220px}
+
+  /* lessons */
+  .lprog{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+  .lprog .track{flex:1;height:10px;background:var(--paper);border:1px solid var(--line)}
+  .lprog .track div{height:100%;background:var(--green);transition:width .3s}
+  .lessons{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media(max-width:900px){.lessons{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.lessons{grid-template-columns:1fr}}
+  .lcard{background:var(--paper);border:1.5px solid var(--ink);padding:22px;cursor:pointer;display:flex;flex-direction:column;gap:10px;text-align:left;transition:transform .12s}
+  .lcard:hover{transform:translateY(-2px)}
+  .lcard .n{font-size:40px;line-height:1;color:var(--green)}
+  .lcard b{font-size:20px;font-weight:400;line-height:1.2}
+  .lcard p{color:var(--muted);font-size:15px;flex:1}
+  .lcard .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+  .lcard.done{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+  .lcard.done .n{color:var(--mint)} .lcard.done p,.lcard.done .meta{color:rgba(242,237,227,.7)}
+  .reader{max-width:780px}
+  .lvideo{margin:6px 0 30px}
+  .lvideo video{width:100%;display:block;background:var(--ink);border:1.5px solid var(--ink)}
+  .lvideo p{font-size:14px;color:var(--muted);margin-top:8px}
+  .reader .back{background:none;border:none;color:var(--green);cursor:pointer;font-weight:600;margin-bottom:18px;padding:0}
+  .reader h2{margin-bottom:10px}
+  .reader .lead{font-size:20px;color:var(--muted);margin-bottom:28px}
+  .reader h4{font-size:22px;font-weight:400;margin:32px 0 10px}
+  .reader p,.reader li{font-size:17px;line-height:1.6;margin-bottom:12px}
+  .reader ul,.reader ol{padding-left:22px}
+  .reader .box{background:var(--paper);border-left:4px solid var(--green);padding:18px 20px;margin:20px 0}
+  .reader .box.warn{border-left-color:var(--rust)}
+  .reader .box p:last-child{margin-bottom:0}
+  .reader .ex{background:var(--ink);color:var(--cream);padding:20px 22px;margin:20px 0}
+  .reader .ex b{color:var(--mint)}
+  .reader table.cmp{width:100%;border-collapse:collapse;margin:16px 0;background:var(--paper)}
+  .reader table.cmp td,.reader table.cmp th{border:1px solid var(--line);padding:10px 12px;text-align:left;font-size:16px}
+  .reader table.cmp th{background:var(--sand);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+  .takeaway{background:var(--mint);padding:20px 22px;margin:28px 0;font-size:18px}
+  .quiz{border:1.5px solid var(--ink);background:var(--paper);padding:24px;margin-top:30px}
+  .quiz .q{font-size:18px;margin-bottom:14px}
+  .quiz .opt{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);padding:12px 14px;margin-bottom:8px;cursor:pointer;font-size:16px;border-radius:2px}
+  .quiz .opt:hover{border-color:var(--ink)}
+  .quiz .opt.right{background:#d6eee1;border-color:var(--green)}
+  .quiz .opt.wrong{background:#f6dcc8;border-color:var(--rust)}
+  .quiz .why{margin-top:10px;padding:12px 14px;background:var(--sand);display:none;font-size:15px}
+  .quiz + .quiz{margin-top:14px}
+  .lnav{display:flex;justify-content:space-between;gap:12px;margin-top:30px;flex-wrap:wrap}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="bar">
+    <div class="logo"><i></i>Snowball</div>
+    <div class="month-pick">
+      <button id="mPrev" title="Предыдущий месяц">‹</button>
+      <span id="mLabel"></span>
+      <button id="mNext" title="Следующий месяц">›</button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-v="overview" class="on">Обзор</button>
+    <button data-v="inst">Рассрочки</button>
+    <button data-v="exp">Расходы</button>
+    <button data-v="budget">Доходы и бюджет</button>
+    <button data-v="check">Проверить покупку</button>
+    <button data-v="stmt">Анализ выписки</button>
+    <button data-v="learn">Уроки</button>
+  </nav>
+</header>
+
+<main>
+  <div id="remBar"></div>
+  <!-- ============ OVERVIEW ============ -->
+  <section class="view on" id="v-overview">
+    <div class="welcome" id="welcome">
+      <div>
+        <div class="eyebrow" style="color:var(--mint)">С чего начать</div>
+        <h2 style="margin:6px 0 0">Каждая рассрочка кажется маленькой. Посмотрите на все сразу.</h2>
+        <p>1) Добавьте доходы: стипендию, деньги от родителей, подработку. 2) Внесите рассрочки из Kaspi или Halyk. 3) Записывайте траты, и вы будете знать, сколько можно тратить в день.</p>
+      </div>
+      <div class="acts">
+        <button class="btn mint" data-go="budget">Добавить доходы</button>
+        <button class="btn ghost" id="loadDemo">Показать пример</button>
+      </div>
+    </div>
+
+    <div id="ovAlert"></div>
+
+    <div class="grid g4">
+      <div class="card dark kpi" id="kFree"><small>Свободно до конца месяца</small><div class="v num" id="kFreeV"></div><div class="s" id="kFreeS"></div></div>
+      <div class="card kpi"><small>Доход за месяц</small><div class="v num" id="kInc"></div><div class="s" id="kIncS"></div></div>
+      <div class="card kpi" id="kInst"><small>Рассрочки в месяц</small><div class="v num" id="kInstV"></div><div class="s" id="kInstS"></div></div>
+      <div class="card kpi"><small>Потрачено</small><div class="v num" id="kSpent"></div><div class="s" id="kSpentS"></div></div>
+    </div>
+
+    <div class="grid g32 mt">
+      <div class="card">
+        <h3>Ближайшие платежи</h3>
+        <table class="t"><tbody id="ovUpcoming"></tbody></table>
+      </div>
+      <div class="card">
+        <h3>Бюджет по категориям</h3>
+        <div id="ovCats"></div>
+      </div>
+    </div>
+
+    <div class="card dark mt">
+      <h3>Куда уходят деньги в этом месяце</h3>
+      <div class="stack" id="ovStack"></div>
+      <div class="legend" id="ovLegend"></div>
+    </div>
+  </section>
+
+  <!-- ============ INSTALLMENTS ============ -->
+  <section class="view" id="v-inst">
+    <div class="eyebrow">Снежный ком</div>
+    <h2>Мои рассрочки</h2>
+
+    <label class="drop" id="cDrop" style="padding:26px 20px;margin-bottom:18px">
+      <input type="file" id="cFile" accept=".pdf,application/pdf" multiple hidden>
+      <b>📄 Загрузите выписку по кредитам Kaspi — и рассрочки заполнятся сами</b>
+      <p>Kaspi.kz → «Мои кредиты» → «Выписка» → выберите период → PDF. Лучше взять последние 1–3 месяца. Новая выписка заменяет предыдущую.</p>
+    </label>
+
+    <div class="card" id="credOut" style="display:none;margin-bottom:18px">
+      <h3>Ваши кредиты из выписки</h3>
+      <div class="alert ok" id="credInfo" style="margin-bottom:14px"></div>
+      <div class="grid g4" style="margin-bottom:18px">
+        <div class="card dark kpi"><small>Платёж в месяц</small><div class="v num" id="crMonthly"></div><div class="s" id="crMonthlyS"></div></div>
+        <div class="card kpi"><small>Кредитов</small><div class="v num" id="crCount"></div><div class="s" id="crCountS"></div></div>
+        <div class="card kpi"><small>Осталось выплатить</small><div class="v num" id="crDebt"></div><div class="s">по указанным срокам</div></div>
+        <div class="card kpi"><small>Последний платёж</small><div class="v" id="crEnd" style="font-size:24px;text-transform:capitalize"></div></div>
+      </div>
+      <div class="box" style="background:var(--sand);padding:12px 16px;margin-bottom:14px;font-size:15px">⚠️ Kaspi не пишет в выписке <b>срок кредита</b>. Мы угадали его по дате покупки — сверьте с приложением Kaspi («Мои кредиты») и поправьте, если нужно. Название можно заменить на то, что вы купили.</div>
+      <div class="scroll"><table class="t">
+        <thead><tr><th>Название</th><th>Оформлен</th><th class="r">₸ / мес</th><th class="r">Срок</th><th class="r">Оплачено</th><th class="r">Осталось</th><th class="r">Остаток долга</th><th>Доля</th></tr></thead>
+        <tbody id="credRows"></tbody>
+      </table></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+        <button class="btn mint" id="credApply" style="color:var(--ink)">Готово — показать обзор</button>
+        <button class="btn ghost" id="credClear">Убрать выписку</button>
+      </div>
+      <p class="hint">Кредиты из выписки уже добавлены в список рассрочек ниже и обновляются, когда вы меняете срок или название. Рассрочки, которые вы ввели вручную, не затрагиваются.</p>
+    </div>
+
+    <div class="card">
+      <form class="row" id="instForm">
+        <div class="f" style="flex:2"><label>Что купили</label><input name="name" required placeholder="Ноутбук"></div>
+        <div class="f"><label>Платёж в месяц, ₸</label><input name="monthly" type="number" min="1" step="1" required placeholder="5000"></div>
+        <div class="f"><label>День платежа</label><input name="day" type="number" min="1" max="31" required placeholder="15"></div>
+        <div class="f"><label>Осталось месяцев</label><input name="left" type="number" min="1" max="60" required placeholder="8"></div>
+        <button class="btn">Добавить</button>
+      </form>
+      <p class="hint">Данные есть в Kaspi → «Мои рассрочки» или Halyk → «Рассрочки». Считайте и текущий месяц, если он ещё не оплачен.</p>
+    </div>
+
+    <div class="grid g4 mt">
+      <div class="card dark kpi"><small>В месяц сейчас</small><div class="v num" id="iMonthly"></div><div class="s" id="iMonthlyS"></div></div>
+      <div class="card kpi"><small>Осталось выплатить всего</small><div class="v num" id="iDebt"></div></div>
+      <div class="card kpi"><small>Активных рассрочек</small><div class="v num" id="iCount"></div></div>
+      <div class="card kpi"><small>Без рассрочек с</small><div class="v" id="iEnd" style="text-transform:capitalize"></div></div>
+    </div>
+
+    <div class="card mt">
+      <h3>Список</h3>
+      <table class="t">
+        <thead><tr><th>Покупка</th><th class="r">₸ / мес</th><th class="r">День</th><th class="r">Осталось</th><th class="r">Остаток долга</th><th>В этом месяце</th><th></th></tr></thead>
+        <tbody id="instRows"></tbody>
+      </table>
+    </div>
+
+    <div class="card dark mt" id="remCard">
+      <h3>🔔 Напоминания о платежах</h3>
+      <p style="opacity:.85;max-width:760px">Сайт создаст файл календаря со всеми будущими платежами. Откройте его на телефоне, и календарь сам напомнит о каждом платеже, даже когда сайт закрыт.</p>
+      <form class="row mt" onsubmit="return false">
+        <div class="f" style="max-width:260px"><label>Когда напомнить</label>
+          <select id="remLead">
+            <option value="0">В день платежа, в 09:00</option>
+            <option value="1" selected>За 1 день, в 09:00</option>
+            <option value="3">За 3 дня, в 09:00</option>
+          </select>
+        </div>
+        <button class="btn mint" id="remAll" type="button">Добавить все платежи в календарь</button>
+      </form>
+      <p style="opacity:.6;font-size:13px;margin-top:12px"><b>iPhone:</b> откройте скачанный файл → «Добавить все». <b>Android:</b> откройте файл через Google Календарь. Отдельную рассрочку можно добавить кнопкой 🔔 в списке выше.</p>
+    </div>
+
+    <div class="card mt">
+      <h3>Нагрузка на 12 месяцев вперёд</h3>
+      <p class="hint" style="margin-top:-6px">Оранжевым отмечены месяцы, когда рассрочки забирают больше 30% дохода.</p>
+      <div class="bars" id="instBars"></div>
+      <div class="barlbl" id="instBarLbl"></div>
+    </div>
+  </section>
+
+  <!-- ============ EXPENSES ============ -->
+  <section class="view" id="v-exp">
+    <div class="eyebrow">Учёт</div>
+    <h2>Расходы</h2>
+    <div class="card">
+      <form class="row" id="expForm">
+        <div class="f"><label>Сумма, ₸</label><input name="amount" type="number" min="1" step="1" required placeholder="1500"></div>
+        <div class="f"><label>Категория</label><select name="cat" id="expCat"></select></div>
+        <div class="f"><label>Дата</label><input name="date" type="date" required></div>
+        <div class="f" style="flex:2"><label>Комментарий</label><input name="note" placeholder="Обед в столовой"></div>
+        <button class="btn">Записать</button>
+      </form>
+    </div>
+    <div class="grid g32 mt">
+      <div class="card">
+        <h3 id="expTitle">Расходы за месяц</h3>
+        <table class="t">
+          <thead><tr><th>Дата</th><th>Категория</th><th>Комментарий</th><th class="r">Сумма</th><th></th></tr></thead>
+          <tbody id="expRows"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>По категориям</h3>
+        <div id="expCats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BUDGET ============ -->
+  <section class="view" id="v-budget">
+    <div class="eyebrow">План</div>
+    <h2>Доходы и бюджет на месяц</h2>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Доходы в месяц</h3>
+        <form class="row" id="incForm">
+          <div class="f" style="flex:2"><label>Источник</label><input name="name" required placeholder="Стипендия"></div>
+          <div class="f"><label>Сумма, ₸</label><input name="amt" type="number" min="1" required placeholder="45000"></div>
+          <button class="btn">Добавить</button>
+        </form>
+        <table class="t mt"><tbody id="incRows"></tbody></table>
+      </div>
+      <div class="card dark">
+        <h3>Что остаётся после рассрочек</h3>
+        <div class="big num" id="bFree"></div>
+        <p style="opacity:.75;margin-top:8px" id="bFreeS"></p>
+        <div class="kv">
+          <div><small>Распределено по категориям</small><span class="num" id="bAlloc"></span></div>
+          <div><small>Не распределено</small><span class="num" id="bUnalloc"></span></div>
+        </div>
+        <button class="btn mint mt" id="autoSplit">Распределить автоматически</button>
+        <p style="opacity:.6;font-size:13px;margin-top:10px">Правило 50/30/20: 50% на нужное (еда, транспорт, связь), 30% на желания, 20% в накопления.</p>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h3>Лимиты по категориям</h3>
+      <table class="t">
+        <thead><tr><th>Категория</th><th class="r">Лимит в месяц, ₸</th><th class="r">Потрачено</th><th class="r">Осталось</th><th></th></tr></thead>
+        <tbody id="catRows"></tbody>
+      </table>
+      <form class="row mt" id="catForm">
+        <div class="f" style="flex:2"><label>Новая категория</label><input name="name" required placeholder="Спорт"></div>
+        <div class="f"><label>Лимит, ₸</label><input name="limit" type="number" min="0" placeholder="5000"></div>
+        <button class="btn ghost">Добавить категорию</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ CHECK ============ -->
+  <section class="view" id="v-check">
+    <div class="eyebrow">Перед тем как нажать «Купить»</div>
+    <h2>Потяну ли я ещё одну рассрочку?</h2>
+    <div class="grid g2">
+      <div class="card">
+        <form id="chkForm" onsubmit="return false">
+          <div class="grid" style="gap:14px">
+            <div class="f"><label>Что хочу купить</label><input name="name" placeholder="Телефон"></div>
+            <div class="f"><label>Цена, ₸</label><input name="price" type="number" min="0" value="180000"></div>
+            <div class="f"><label>Срок, месяцев</label>
+              <select name="months">
+                <option>3</option><option>6</option><option>12</option><option selected>24</option>
+              </select>
+            </div>
+            <div class="f"><label>Переплата / наценка, %</label><input name="markup" type="number" min="0" step="0.5" value="0"></div>
+          </div>
+          <p class="hint">Рассрочка 0-0-12 обычно без переплаты. Если продавец даёт скидку при оплате сразу, введите эту разницу как наценку: это и есть реальная цена рассрочки.</p>
+        </form>
+      </div>
+      <div class="card dark">
+        <h3>Реальная стоимость</h3>
+        <div class="big num" id="cMonthly"></div>
+        <p style="opacity:.75;margin-top:6px">в месяц</p>
+        <div class="kv">
+          <div><small>Заплачу всего</small><span class="num" id="cTotal"></span></div>
+          <div><small>Переплата</small><span class="num" id="cOver"></span></div>
+          <div><small>Рассрочки станут</small><span class="num" id="cNewLoad"></span></div>
+          <div><small>Доля от дохода</small><span class="num" id="cShare"></span></div>
+        </div>
+        <div class="verdict" id="cVerdict"></div>
+        <button class="btn mint mt" id="cAdd">Купить и добавить в рассрочки</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATEMENT ============ -->
+  <section class="view" id="v-stmt">
+    <div class="eyebrow">Автоматически</div>
+    <h2>Анализ банковской выписки</h2>
+
+    <label class="drop" id="drop">
+      <input type="file" id="stmtFile" accept=".pdf,application/pdf" multiple hidden>
+      <b>Перетащите сюда выписку Kaspi Gold (PDF)</b>
+      <p>или нажмите, чтобы выбрать файл. Где взять: Kaspi.kz → Kaspi Gold → «Выписка» → выберите период → «Отправить» в PDF.</p>
+      <p style="margin-top:10px;font-size:13px">🔒 Файл читается прямо в вашем браузере и никуда не отправляется. Сохраняются только операции, без ИИН и номера счёта.</p>
+    </label>
+
+    <div id="stmtOut" style="display:none">
+      <div class="alert ok mt" id="stmtInfo"></div>
+
+      <div class="grid g4">
+        <div class="card dark kpi"><small>Потрачено</small><div class="v num" id="sSpent"></div><div class="s" id="sSpentS"></div></div>
+        <div class="card kpi good"><small>Пришло</small><div class="v num" id="sIn"></div><div class="s" id="sInS"></div></div>
+        <div class="card kpi"><small>В среднем в день</small><div class="v num" id="sDay"></div><div class="s" id="sDayS"></div></div>
+        <div class="card kpi" id="sNetK"><small>Итог периода</small><div class="v num" id="sNet"></div><div class="s">пришло − ушло</div></div>
+      </div>
+
+      <div class="grid g32 mt">
+        <div class="card">
+          <h3>Куда уходят деньги</h3>
+          <div id="sCats"></div>
+        </div>
+        <div class="card dark">
+          <h3>Что мы заметили</h3>
+          <ul class="insights" id="sInsights"></ul>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>Траты по дням</h3>
+        <p class="hint" style="margin-top:-6px">Оранжевым — дни, когда вы потратили больше чем в 2 раза выше среднего.</p>
+        <div class="days" id="sDays"></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px"><span id="sD1"></span><span id="sD2"></span></div>
+      </div>
+
+      <div class="grid g2 mt">
+        <div class="card">
+          <h3>Где вы тратите чаще всего</h3>
+          <p class="hint" style="margin-top:-6px">Категория определена неверно? Поменяйте её — сайт запомнит.</p>
+          <div class="scroll"><table class="t"><thead><tr><th>Место</th><th class="r">Раз</th><th class="r">Сумма</th><th>Категория</th></tr></thead><tbody id="sMerch"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h3>Все операции</h3>
+          <div class="filters" id="sFilt"></div>
+          <div class="scroll"><table class="t"><thead><tr><th>Дата</th><th>Детали</th><th class="r">Сумма</th></tr></thead><tbody id="sTx"></tbody></table></div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>Перенести в мой бюджет</h3>
+        <p>Покупки из выписки попадут во вкладку «Расходы» по категориям бюджета, повторы пропускаются. Платежи Kaspi Red не переносятся, их лучше вести во вкладке «Рассрочки».</p>
+        <label style="display:flex;gap:8px;align-items:center;margin:14px 0"><input type="checkbox" id="sInclTr"> Переводы людям тоже считать расходами</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn" id="sImport">Перенести в «Расходы»</button>
+          <button class="btn ghost" id="sClear">Удалить выписку с сайта</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LESSONS ============ -->
+  <section class="view" id="v-learn">
+    <div id="learnList">
+      <div class="eyebrow">Финансовая грамотность</div>
+      <h2>Уроки: коротко и про вашу жизнь</h2>
+      <div class="lprog"><div class="track"><div id="lProgBar"></div></div><span id="lProgTxt" class="num"></span></div>
+      <div class="lessons" id="lessonCards"></div>
+    </div>
+    <div class="reader" id="learnReader" style="display:none"></div>
+  </section>
+</main>
+
+<footer>
+  <span>Snowball · студенческий проект · данные хранятся только в вашем браузере</span>
+  <span><button id="exportBtn">Скачать копию данных</button><button id="importBtn">Загрузить копию</button><button id="resetBtn">Удалить все данные</button></span>
+  <input type="file" id="importFile" accept="application/json" hidden>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= state ================= */
+const KEY = 'snowball_v1';
+const PALETTE = ['#2e6b4f','#d9925f','#6fa8c9','#c9962e','#9b6fb8','#a84b2f','#7aa05a','#5d6b66','#3f8f8a','#b8708f'];
+const DEFAULT_CATS = [
+  {name:'Еда', limit:0, group:'need'},
+  {name:'Транспорт', limit:0, group:'need'},
+  {name:'Связь и интернет', limit:0, group:'need'},
+  {name:'Учёба', limit:0, group:'need'},
+  {name:'Развлечения', limit:0, group:'want'},
+  {name:'Одежда', limit:0, group:'want'},
+  {name:'Накопления', limit:0, group:'save'},
+  {name:'Другое', limit:0, group:'want'},
+];
+const uid = () => Math.random().toString(36).slice(2,10);
+const blank = () => ({
+  incomes:[], installments:[], expenses:[], paid:{}, txns:[], merchantCat:{}, lessonsDone:{}, credits:null,
+  categories: DEFAULT_CATS.map((c,i)=>({...c, id:uid(), color:PALETTE[i%PALETTE.length]}))
+});
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch(e){ S = blank(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => Math.round(n||0).toLocaleString('ru-RU') + ' ₸';
+const ym = d => d.getFullYear()*12 + d.getMonth();            // month index
+const ymKey = i => `${Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`;
+const monthName = (i, opts={month:'long', year:'numeric'}) => new Date(Math.floor(i/12), i%12, 1).toLocaleString('ru-RU', opts).replace(' г.','');
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const NOW = ym(new Date());
+let VIEW = NOW;  // selected month index
+
+const incomeTotal = () => S.incomes.reduce((s,i)=>s+ +i.amt,0);
+// installment active in month m if startM <= m <= endM
+const instActive = (it, m) => m >= it.startM && m <= it.endM;
+const instLoad = m => S.installments.filter(it=>instActive(it,m)).reduce((s,it)=>s+ +it.monthly,0);
+const monthsLeftFrom = (it, m) => Math.max(0, it.endM - Math.max(m, it.startM) + 1);
+const isPaid = (id, m) => (S.paid[ymKey(m)]||[]).includes(id);
+const expOf = m => S.expenses.filter(e => ym(new Date(e.date+'T00:00')) === m);
+const catById = id => S.categories.find(c=>c.id===id);
+const daysInMonth = m => new Date(Math.floor(m/12), m%12+1, 0).getDate();
+
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+
+/* ================= tabs & month ================= */
+function go(v){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+v));
+  window.scrollTo({top:0});
+}
+$('tabs').onclick = e => { if(e.target.dataset.v) go(e.target.dataset.v); };
+document.addEventListener('click', e => { if(e.target.dataset.go) go(e.target.dataset.go); });
+$('mPrev').onclick = () => { VIEW--; render(); };
+$('mNext').onclick = () => { VIEW++; render(); };
+
+/* ================= render ================= */
+function render(){
+  $('mLabel').textContent = monthName(VIEW);
+  renderOverview(); renderInst(); renderExp(); renderBudget(); renderCheck(); renderStmt(); renderRemBar(); renderLessons(); renderCredits();
+  save();
+}
+
+function catSpent(m){
+  const map = {};
+  expOf(m).forEach(e => map[e.cat] = (map[e.cat]||0) + +e.amount);
+  return map;
+}
+
+function progHTML(c, spent){
+  const lim = +c.limit||0;
+  const pct = lim ? Math.min(100, spent/lim*100) : (spent?100:0);
+  const over = lim && spent > lim;
+  const right = lim ? `${money(spent)} из ${money(lim)}` : `${money(spent)} · без лимита`;
+  return `<div class="prog ${over?'over':''}"><div class="lbl"><span><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</span><span class="num">${right}</span></div>
+    <div class="track"><div class="fill" style="width:${pct}%;background:${over?'var(--rust)':c.color}"></div></div></div>`;
+}
+
+function renderOverview(){
+  const inc = incomeTotal(), load = instLoad(VIEW);
+  const spent = expOf(VIEW).reduce((s,e)=>s+ +e.amount,0);
+  const free = inc - load - spent;
+  const share = inc ? load/inc*100 : 0;
+  $('welcome').style.display = (S.incomes.length || S.installments.length || S.expenses.length) ? 'none' : 'flex';
+
+  $('kInc').textContent = money(inc);
+  $('kIncS').textContent = S.incomes.length ? S.incomes.map(i=>i.name).join(', ') : 'Добавьте во вкладке «Доходы»';
+  $('kInstV').textContent = money(load);
+  $('kInstS').textContent = inc ? `${share.toFixed(0)}% дохода · ${S.installments.filter(i=>instActive(i,VIEW)).length} шт.` : `${S.installments.filter(i=>instActive(i,VIEW)).length} шт.`;
+  $('kInst').className = 'card kpi ' + (share>=30 ? 'bad' : '');
+  $('kSpent').textContent = money(spent);
+  $('kSpentS').textContent = `${expOf(VIEW).length} записей`;
+  $('kFreeV').textContent = money(free);
+  $('kFree').className = 'card dark kpi ' + (free<0 ? 'bad' : 'good');
+  if(VIEW === NOW){
+    const left = daysInMonth(VIEW) - new Date().getDate() + 1;
+    $('kFreeS').textContent = !inc ? 'Сначала добавьте доходы' : free>0 ? `≈ ${money(free/left)} в день · ещё ${left} дн.` : 'Вы тратите больше, чем получаете';
+  } else $('kFreeS').textContent = VIEW < NOW ? 'итог прошлого месяца' : 'план на будущий месяц';
+
+  // alert
+  let a = '';
+  if(inc && share >= 30) a = `<div class="alert red"><b>Снежный ком растёт.</b> Рассрочки забирают ${share.toFixed(0)}% вашего дохода. Безопасно — до 20–30%. Новую рассрочку лучше не брать, пока одна из старых не закончится.</div>`;
+  else if(inc && share >= 20) a = `<div class="alert"><b>Осторожно:</b> рассрочки уже ${share.toFixed(0)}% дохода. Ещё одна покупка может сделать месяц тяжёлым.</div>`;
+  else if(inc && load) a = `<div class="alert ok">Рассрочки — ${share.toFixed(0)}% дохода. Это нормальная нагрузка.</div>`;
+  $('ovAlert').innerHTML = a;
+
+  // upcoming
+  const list = S.installments.filter(it=>instActive(it,VIEW)).map(it=>{
+    const day = Math.min(it.day, daysInMonth(VIEW));
+    const d = new Date(Math.floor(VIEW/12), VIEW%12, day);
+    return {it, d, paid:isPaid(it.id, VIEW)};
+  }).sort((a,b)=>(a.paid-b.paid) || (a.d-b.d));
+  $('ovUpcoming').innerHTML = list.length ? list.map(({it,d,paid})=>{
+    const diff = Math.round((d - today())/864e5);
+    let tag = '';
+    if(paid) tag = '<span class="tag ok">оплачено</span>';
+    else if(diff<0) tag = '<span class="tag soon">просрочено?</span>';
+    else if(diff<=3) tag = `<span class="tag soon">${diff===0?'сегодня':diff===1?'завтра':'через '+diff+' дн.'}</span>`;
+    return `<tr class="${paid?'done':''}"><td class="num" style="width:70px">${d.toLocaleString('ru-RU',{day:'numeric',month:'short'})}</td><td>${esc(it.name)}</td><td>${tag}</td><td class="r num">${money(it.monthly)}</td>
+      <td class="r" style="width:110px"><button class="btn sm ${paid?'ghost':''}" data-pay="${it.id}">${paid?'отменить':'оплатил'}</button></td></tr>`;
+  }).join('') : `<tr><td class="empty">Рассрочек в этом месяце нет</td></tr>`;
+
+  // cats
+  const sp = catSpent(VIEW);
+  const cats = S.categories.filter(c => (+c.limit) || sp[c.id]);
+  $('ovCats').innerHTML = cats.length ? cats.map(c=>progHTML(c, sp[c.id]||0)).join('') : '<p class="empty">Задайте лимиты во вкладке «Доходы и бюджет»</p>';
+
+  // stack
+  const parts = [{name:'Рассрочки', v:load, color:'#d9925f'}];
+  S.categories.forEach(c=>{ if(sp[c.id]) parts.push({name:c.name, v:sp[c.id], color:c.color}); });
+  if(free>0) parts.push({name:'Свободно', v:free, color:'#8fd1b0'});
+  const base = Math.max(inc, load+spent, 1);
+  $('ovStack').innerHTML = parts.filter(p=>p.v>0).map(p=>`<div title="${esc(p.name)}: ${money(p.v)}" style="width:${p.v/base*100}%;background:${p.color}"></div>`).join('');
+  $('ovLegend').innerHTML = parts.filter(p=>p.v>0).map(p=>`<span><i class="dot" style="background:${p.color}"></i>${esc(p.name)} · ${money(p.v)}</span>`).join('') || '<span style="opacity:.6">Пока нет данных</span>';
+}
+
+function renderInst(){
+  const act = S.installments.filter(it=>instActive(it,VIEW));
+  const load = instLoad(VIEW), inc = incomeTotal();
+  $('iMonthly').textContent = money(load);
+  $('iMonthlyS').textContent = inc ? `${(load/inc*100).toFixed(0)}% дохода` : '';
+  $('iDebt').textContent = money(S.installments.reduce((s,it)=>s + it.monthly*monthsLeftFrom(it, NOW),0));
+  $('iCount').textContent = act.length;
+  const lastEnd = S.installments.filter(it=>it.endM>=NOW).reduce((m,it)=>Math.max(m,it.endM), -1);
+  $('iEnd').textContent = lastEnd<0 ? 'уже сейчас' : monthName(lastEnd+1);
+  $('iEnd').style.fontSize = '24px';
+
+  const rows = [...S.installments].sort((a,b)=>a.day-b.day);
+  $('instRows').innerHTML = rows.length ? rows.map(it=>{
+    const on = instActive(it,VIEW), left = monthsLeftFrom(it, VIEW), paid = isPaid(it.id,VIEW);
+    return `<tr class="${on?'':'done'}"><td>${esc(it.name)}</td>
+      <td class="r"><input class="inline num" type="number" min="1" data-edit="${it.id}" data-k="monthly" value="${it.monthly}"></td>
+      <td class="r num">${it.day}</td>
+      <td class="r num">${on? left+' мес.' : (VIEW>it.endM?'закрыта':'ещё не началась')}</td>
+      <td class="r num">${money(it.monthly*left)}</td>
+      <td>${on? `<button class="btn sm ${paid?'ghost':''}" data-pay="${it.id}">${paid?'✓ оплачено':'отметить оплату'}</button>`:''}</td>
+      <td class="r" style="white-space:nowrap">${it.endM>=NOW?`<button class="x" data-ics="${it.id}" title="Напоминание в календарь" style="font-size:16px">🔔</button>`:''}<button class="x" data-delinst="${it.id}" title="Удалить">×</button></td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="empty">Добавьте первую рассрочку в форме выше</td></tr>`;
+
+  // 12 months bars
+  const months = [...Array(12)].map((_,k)=>NOW+k);
+  const vals = months.map(instLoad);
+  const max = Math.max(...vals, inc*0.3, 1);
+  $('instBars').innerHTML = months.map((m,k)=>{
+    const over = inc && vals[k] > inc*0.3;
+    return `<div class="b ${over?'over':''}" title="${monthName(m)}: ${money(vals[k])}"><span class="num" style="margin:0 0 4px">${vals[k]?Math.round(vals[k]/1000)+'k':''}</span><div style="height:${vals[k]/max*85}%"></div></div>`;
+  }).join('');
+  $('instBarLbl').innerHTML = months.map(m=>`<span>${monthName(m,{month:'short'}).replace('.','')}</span>`).join('');
+}
+
+function renderExp(){
+  $('expCat').innerHTML = S.categories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('expTitle').textContent = 'Расходы · ' + monthName(VIEW);
+  const list = expOf(VIEW).sort((a,b)=>b.date.localeCompare(a.date));
+  $('expRows').innerHTML = list.length ? list.map(e=>{
+    const c = catById(e.cat) || {name:'—', color:'#999'};
+    return `<tr><td class="num">${new Date(e.date+'T00:00').toLocaleString('ru-RU',{day:'numeric',month:'short'})}</td>
+      <td><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</td><td>${esc(e.note)}</td>
+      <td class="r num">${money(e.amount)}</td><td class="r"><button class="x" data-delexp="${e.id}">×</button></td></tr>`;
+  }).join('') : `<tr><td colspan="5" class="empty">В этом месяце расходов пока нет</td></tr>`;
+  const sp = catSpent(VIEW);
+  $('expCats').innerHTML = S.categories.map(c=>progHTML(c, sp[c.id]||0)).join('');
+}
+
+function renderBudget(){
+  const inc = incomeTotal(), load = instLoad(VIEW);
+  $('incRows').innerHTML = S.incomes.length ? S.incomes.map(i=>`<tr><td>${esc(i.name)}</td><td class="r num">${money(i.amt)}</td><td class="r" style="width:40px"><button class="x" data-delinc="${i.id}">×</button></td></tr>`).join('')
+    + `<tr><td><b>Итого</b></td><td class="r num"><b>${money(inc)}</b></td><td></td></tr>` : `<tr><td class="empty">Пока нет доходов</td></tr>`;
+  const free = inc - load;
+  const alloc = S.categories.reduce((s,c)=>s+ +(c.limit||0),0);
+  $('bFree').textContent = money(free);
+  $('bFreeS').textContent = `${money(inc)} доход − ${money(load)} рассрочки`;
+  $('bAlloc').textContent = money(alloc);
+  $('bUnalloc').textContent = money(free-alloc);
+  $('bUnalloc').style.color = free-alloc < 0 ? 'var(--orange)' : '';
+  const sp = catSpent(VIEW);
+  $('catRows').innerHTML = S.categories.map(c=>{
+    const left = (+c.limit||0) - (sp[c.id]||0);
+    return `<tr><td><i class="dot" style="background:${c.color}"></i>${esc(c.name)}</td>
+      <td class="r"><input class="inline num" type="number" min="0" step="500" data-lim="${c.id}" value="${c.limit||0}"></td>
+      <td class="r num">${money(sp[c.id]||0)}</td>
+      <td class="r num" style="color:${left<0?'var(--rust)':''}">${c.limit? money(left) : '—'}</td>
+      <td class="r"><button class="x" data-delcat="${c.id}" title="Удалить категорию">×</button></td></tr>`;
+  }).join('');
+}
+
+function renderCheck(){
+  const f = $('chkForm');
+  const price = +f.price.value||0, months = +f.months.value, mk = +f.markup.value||0;
+  const total = price*(1+mk/100), monthly = total/months;
+  const inc = incomeTotal(), load = instLoad(NOW), newLoad = load + monthly;
+  const share = inc ? newLoad/inc*100 : null;
+  $('cMonthly').textContent = money(monthly);
+  $('cTotal').textContent = money(total);
+  $('cOver').textContent = money(total-price);
+  $('cNewLoad').textContent = money(newLoad);
+  $('cShare').textContent = share===null ? '—' : share.toFixed(0)+'%';
+  const v = $('cVerdict');
+  if(!price){ v.className='verdict'; v.innerHTML='Введите цену покупки.'; return; }
+  if(share===null){ v.className='verdict warn'; v.innerHTML='<b>Добавьте доход</b><br>Без дохода нельзя понять, потянете ли вы платёж.'; return; }
+  const freeAfter = inc - newLoad;
+  if(share < 20){ v.className='verdict'; v.innerHTML=`<b>Можно</b><br>Все рассрочки вместе — ${share.toFixed(0)}% дохода. На жизнь останется ${money(freeAfter)} в месяц.`; }
+  else if(share < 30){ v.className='verdict warn'; v.innerHTML=`<b>Подумайте ещё раз</b><br>Рассрочки станут ${share.toFixed(0)}% дохода. Останется ${money(freeAfter)}. Может, взять срок длиннее или подождать, пока закроется старая рассрочка?`; }
+  else { v.className='verdict bad'; v.innerHTML=`<b>Слишком тяжело</b><br>Рассрочки займут ${share.toFixed(0)}% дохода — это снежный ком. Останется только ${money(freeAfter)} на еду, дорогу и всё остальное.`; }
+}
+
+/* ================= actions ================= */
+$('instForm').onsubmit = e => {
+  e.preventDefault(); const f = e.target;
+  const left = +f.left.value;
+  S.installments.push({id:uid(), name:f.name.value.trim(), monthly:+f.monthly.value, day:+f.day.value, startM:NOW, endM:NOW+left-1});
+  f.reset(); f.name.focus(); toast('Рассрочка добавлена'); render();
+};
+$('expForm').onsubmit = e => {
+  e.preventDefault(); const f = e.target;
+  S.expenses.push({id:uid(), amount:+f.amount.value, cat:f.cat.value, date:f.date.value, note:f.note.value.trim()});
+  const cat = f.cat.value; f.reset(); f.cat.value = cat; f.date.value = todayStr(); f.amount.focus();
+  toast('Расход записан'); render();
+};
+$('incForm').onsubmit = e => {
+  e.preventDefault(); const f = e.target;
+  S.incomes.push({id:uid(), name:f.name.value.trim(), amt:+f.amt.value});
+  f.reset(); f.name.focus(); render();
+};
+$('catForm').onsubmit = e => {
+  e.preventDefault(); const f = e.target;
+  S.categories.push({id:uid(), name:f.name.value.trim(), limit:+f.limit.value||0, group:'want', color:PALETTE[S.categories.length%PALETTE.length]});
+  f.reset(); render();
+};
+$('autoSplit').onclick = () => {
+  const free = incomeTotal() - instLoad(VIEW);
+  if(free <= 0){ toast('После рассрочек ничего не остаётся'); return; }
+  const groups = {need:.5, want:.3, save:.2};
+  Object.keys(groups).forEach(g=>{
+    const cs = S.categories.filter(c=>(c.group||'want')===g);
+    if(!cs.length) return;
+    const each = Math.floor(free*groups[g]/cs.length/500)*500;
+    cs.forEach(c=>c.limit = each);
+  });
+  toast('Бюджет распределён по правилу 50/30/20'); render();
+};
+['input','change'].forEach(ev => $('chkForm').addEventListener(ev, renderCheck));
+$('cAdd').onclick = () => {
+  const f = $('chkForm'); const price = +f.price.value||0; if(!price) return;
+  const months = +f.months.value, total = price*(1+(+f.markup.value||0)/100);
+  S.installments.push({id:uid(), name:f.name.value.trim()||'Новая покупка', monthly:Math.round(total/months), day:new Date().getDate(), startM:NOW+1, endM:NOW+months});
+  toast('Добавлено в рассрочки, первый платёж в следующем месяце'); render();
+};
+
+document.addEventListener('click', e => {
+  const d = e.target.dataset;
+  if(d.pay){ const k = ymKey(VIEW); const a = S.paid[k] = S.paid[k]||[]; const i = a.indexOf(d.pay); i<0 ? a.push(d.pay) : a.splice(i,1); render(); }
+  else if(d.delinst){ if(confirm('Удалить эту рассрочку?')){ S.installments = S.installments.filter(x=>x.id!==d.delinst); render(); } }
+  else if(d.delexp){ S.expenses = S.expenses.filter(x=>x.id!==d.delexp); render(); }
+  else if(d.delinc){ S.incomes = S.incomes.filter(x=>x.id!==d.delinc); render(); }
+  else if(d.delcat){
+    const used = S.expenses.some(x=>x.cat===d.delcat);
+    if(used && !confirm('В этой категории есть расходы. Они останутся без категории. Удалить?')) return;
+    S.categories = S.categories.filter(x=>x.id!==d.delcat); render();
+  }
+});
+document.addEventListener('change', e => {
+  const d = e.target.dataset;
+  if(d.lim){ catById(d.lim).limit = +e.target.value||0; render(); }
+  if(d.edit){ const it = S.installments.find(x=>x.id===d.edit); it[d.k] = +e.target.value||0; render(); }
+});
+
+/* demo, export, import, reset */
+$('loadDemo').onclick = () => {
+  S = blank();
+  S.incomes = [{id:uid(),name:'Стипендия',amt:45000},{id:uid(),name:'Родители',amt:50000},{id:uid(),name:'Подработка',amt:25000}];
+  const demo = [['Ноутбук',5000,5,7],['Телефон',4000,10,10],['Курсы английского',3000,15,3],['Кроссовки',2500,18,2],['Монитор',2000,22,9],['Наушники',3500,27,5]];
+  S.installments = demo.map(([name,monthly,day,left])=>({id:uid(),name,monthly,day,startM:NOW,endM:NOW+left-1}));
+  const c = n => S.categories.find(x=>x.name===n).id;
+  const t = new Date(); const ds = k => { const d = new Date(t.getFullYear(), t.getMonth(), Math.max(1, t.getDate()-k)); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  S.expenses = [[1800,'Еда',0,'Обед'],[3000,'Транспорт',0,'Onay'],[3500,'Связь и интернет',1,'Тариф'],[6500,'Еда',2,'Продукты'],[4000,'Развлечения',3,'Кино с друзьями'],[1200,'Еда',4,'Кофе']]
+    .map(([amount,cat,k,note])=>({id:uid(),amount,cat:c(cat),date:ds(k),note}));
+  render(); $('autoSplit').click(); toast('Загружен пример: месяц Армана');
+};
+$('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
+  a.download = `snowball-${todayStr()}.json`; a.click();
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = e => {
+  const file = e.target.files[0]; if(!file) return;
+  file.text().then(t=>{ try{ const d = JSON.parse(t); if(!d.categories) throw 0; S = d; render(); toast('Данные загружены'); } catch(_){ toast('Это не файл Snowball'); } });
+  e.target.value = '';
+};
+$('resetBtn').onclick = () => { if(confirm('Удалить все доходы, рассрочки и расходы? Это нельзя отменить.')){ S = blank(); render(); toast('Данные удалены'); } };
+
+/* ================= statement analysis ================= */
+S.txns = S.txns || []; S.merchantCat = S.merchantCat || {};
+const SCATS = {
+  'Продукты':'#2e6b4f', 'Кафе и еда':'#d9925f', 'Транспорт':'#6fa8c9', 'Подписки и сервисы':'#9b6fb8',
+  'Связь':'#3f8f8a', 'Развлечения':'#c9962e', 'Здоровье':'#e07a6a', 'Путешествия':'#5b7fbf',
+  'Одежда и покупки':'#b8708f', 'Прочие покупки':'#8a8478', 'Переводы людям':'#a84b2f', 'Рассрочки Kaspi Red':'#1e2a27'
+};
+const RULES = [
+  ['Рассрочки Kaspi Red', /kaspi red|рассрочк|погашени|кредит/],
+  ['Подписки и сервисы', /anthropic|openai|chatgpt|apple\.com|itunes|spotify|netflix|youtube|google|yandex plus|яндекс плюс|кинопоиск|ivi|steam|playstation|yandex\.go_power|power ?bank|icloud|microsoft|adobe|notion|telegram/],
+  ['Транспорт', /onay|avtobys|yandex\.go|yandex go|indrive|uber|такси|taxi|bolt|автобус|азс|helios|sinooil|qazaq ?oil|gazprom|kaz ?munai|автолюкс|парковк|parking/],
+  ['Кафе и еда', /coffee|кофе|ramen|рамен|kfc|burger|бургер|pizza|пицц|cafe|кафе|restaurant|ресторан|doner|донер|starbucks|glovo|wolt|chocofood|lavash|bahandi|salam ?bro|sushi|суши|mcdonald|hardee|dodo|столов|canteen|bar\b|ramen|food/],
+  ['Продукты', /magnum|galmart|small|анвар|ainur|market|маркет|магазин|корзина|супермаркет|supermarket|toimart|metro|арзан|дукен|стекляшк|grocery|продукт|mart\b/],
+  ['Связь', /altel|beeline|tele2|activ|kcell|izi|kazakhtelecom|казахтелеком/],
+  ['Здоровье', /pharm|аптек|клиник|clinic|dent|стомат|med/],
+  ['Развлечения', /kino|cinema|кино|cs\.money|csvt|game|игр|bowling|боулинг|ticketon|kassir|концерт|club|клуб|fitness|фитнес|gym/],
+  ['Путешествия', /travel|avia|air astana|scat|fly ?arystan|hotel|booking|отел|ktj|жд|билет на поезд/],
+  ['Одежда и покупки', /wildberries|ozon|lamoda|zara|waikiki|adidas|nike|sport|kaspi магазин|kaspi shop|technodom|sulpak|mechta|flip|ikea|leroy/],
+];
+const TO_BUDGET = {'Продукты':'Еда','Кафе и еда':'Еда','Транспорт':'Транспорт','Подписки и сервисы':'Связь и интернет','Связь':'Связь и интернет',
+  'Развлечения':'Развлечения','Путешествия':'Развлечения','Одежда и покупки':'Одежда','Здоровье':'Другое','Прочие покупки':'Другое','Переводы людям':'Другое'};
+let SFILTER = 'all';
+
+function cleanDet(s){
+  return s.replace(/Курсовая разница/gi,'').replace(/\(\s*[-+]?\s*[\d\s.,]+\s*[A-Z]{3}\s*\)/g,'').replace(/\s+сч[её]т\s*$/i,'').replace(/\s+/g,' ').trim();
+}
+function classify(t){
+  if(t.amt > 0) return t.op==='Пополнение' ? 'income' : 'refund';
+  const key = t.det.toLowerCase();
+  if(S.merchantCat[t.det]) return S.merchantCat[t.det];
+  if(t.op==='Перевод на свой') return /kaspi red|рассроч|кредит/.test(key) ? 'Рассрочки Kaspi Red' : 'own';
+  if(t.op==='Перевод') return 'Переводы людям';
+  for(const [cat,rx] of RULES) if(rx.test(key)) return cat;
+  return 'Прочие покупки';
+}
+
+async function pdfRead(file){
+  if(!window.pdfjsLib) throw new Error('Не загрузилась библиотека чтения PDF. Проверьте интернет и обновите страницу.');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+  let text = ''; const pages = [];
+  for(let p=1; p<=pdf.numPages; p++){
+    const c = await (await pdf.getPage(p)).getTextContent();
+    text += ' ' + c.items.map(i=>i.str).join(' ');
+    pages.push(c.items.filter(i=>i.str.trim()).map(i=>({x:i.transform[4], y:i.transform[5], s:i.str.trim()})));
+  }
+  return {text: text.replace(/\s+/g,' '), pages};
+}
+const pdfText = async f => (await pdfRead(f)).text;
+const isCreditStatement = text => /ВЫПИСКА\s*по кредитам/i.test(text);
+
+function parseKaspi(text){
+  const rx = /(\d{2}\.\d{2}\.\d{2,4}) ?([+-]) ?([\d ]+,\d{2}) ?₸ ?(Покупка|Перевод на свой|Перевод|Пополнение|Снятие|Разное|Платеж|Платёж|Погашение)\s+(.*?)(?= \d{2}\.\d{2}\.\d{2,4} ?[+-] ?[\d ]+,\d{2}|АО «Kaspi|- Сумма заблокирована|Раздел «|$)/g;
+  const res = []; let m;
+  while((m = rx.exec(text))){
+    const [dd,mm,yy] = m[1].split('.');
+    const year = yy.length===2 ? '20'+yy : yy;
+    const amt = parseFloat(m[3].replace(/[ \s]/g,'').replace(',','.')) * (m[2]==='-'?-1:1);
+    res.push({d:`${year}-${mm}-${dd}`, amt, op:m[4], det:cleanDet(m[5])||m[4]});
+  }
+  return res;
+}
+
+async function handleFiles(files){
+  // A new upload replaces the previous statement. Files chosen together in one upload are combined.
+  const fresh = [], have = new Set();
+  for(const f of files){
+    try{
+      const text = await pdfText(f);
+      if(isCreditStatement(text)){ go('inst'); return handleCreditFiles(files); }  // credit statement dropped here by mistake
+      const tx = parseKaspi(text);
+      const seen = {};  // dedupe by date+amount+details+occurrence index
+      tx.forEach(t=>{
+        const base = `${t.d}|${t.amt}|${t.det}`;
+        seen[base] = (seen[base]||0)+1;
+        t.key = base+'|'+seen[base];
+        if(!have.has(t.key)){ have.add(t.key); fresh.push(t); }
+      });
+    } catch(err){ toast(err.message || 'Не получилось прочитать файл'); console.error(err); }
+  }
+  // keep the old statement if the new file could not be read
+  if(!fresh.length){ toast('Не нашли операций. Пока поддерживается выписка Kaspi Gold в PDF.'); return; }
+  const replaced = S.txns.length > 0;
+  S.txns = fresh.sort((a,b)=>b.d.localeCompare(a.d));
+  SFILTER = 'all';
+  toast((replaced ? 'Старая выписка заменена. ' : '') + `Загружено операций: ${fresh.length}`);
+  render();
+}
+
+$('stmtFile').onchange = e => { handleFiles([...e.target.files]); e.target.value=''; };
+const drop = $('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev, e=>{e.preventDefault(); drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev, e=>{e.preventDefault(); drop.classList.remove('over');}));
+drop.addEventListener('drop', e => handleFiles([...e.dataTransfer.files].filter(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name))));
+
+const fmtD = s => new Date(s+'T00:00').toLocaleString('ru-RU',{day:'numeric',month:'short'});
+
+function renderStmt(){
+  const T = (S.txns||[]).map(t=>({...t, cat:classify(t)}));
+  $('stmtOut').style.display = T.length ? 'block' : 'none';
+  if(!T.length) return;
+  const dates = T.map(t=>t.d).sort();
+  const d1 = dates[0], d2 = dates[dates.length-1];
+  const nDays = Math.round((new Date(d2)-new Date(d1))/864e5)+1;
+  const spendT = T.filter(t=>t.amt<0 && t.cat!=='own');
+  const refunds = T.filter(t=>t.cat==='refund').reduce((s,t)=>s+t.amt,0);
+  const spent = -spendT.reduce((s,t)=>s+t.amt,0) - refunds;
+  const incT = T.filter(t=>t.cat==='income');
+  const inc = incT.reduce((s,t)=>s+t.amt,0);
+  const net = T.reduce((s,t)=>s+t.amt,0);
+
+  $('stmtInfo').innerHTML = `Выписка за период <b>${fmtD(d1)} – ${fmtD(d2)} ${d2.slice(0,4)}</b> · ${T.length} операций · ${nDays} дн.`;
+  $('sSpent').textContent = money(spent);
+  const trSum = -spendT.filter(t=>t.cat==='Переводы людям').reduce((s,t)=>s+t.amt,0);
+  $('sSpentS').textContent = `покупки и платежи ${money(spent-trSum)} · переводы ${money(trSum)}`;
+  $('sIn').textContent = money(inc);
+  $('sInS').textContent = `${incT.length} пополнений`;
+  $('sDay').textContent = money(spent/nDays);
+  $('sDayS').textContent = `≈ ${money(spent/nDays*30)} за 30 дней`;
+  $('sNet').textContent = (net>=0?'+':'−') + money(Math.abs(net));
+  $('sNetK').className = 'card kpi ' + (net>=0?'good':'bad');
+
+  // categories
+  const byCat = {};
+  spendT.forEach(t=>{ const c = byCat[t.cat] = byCat[t.cat]||{sum:0,n:0}; c.sum -= t.amt; c.n++; });
+  const cats = Object.entries(byCat).sort((a,b)=>b[1].sum-a[1].sum);
+  const maxC = cats.length ? cats[0][1].sum : 1;
+  $('sCats').innerHTML = cats.map(([c,v])=>`<div class="hbar"><span>${esc(c)} <small>· ${v.n}</small></span>
+    <div class="tr"><div style="width:${v.sum/maxC*100}%;background:${SCATS[c]||'#8a8478'}"></div></div>
+    <span class="r">${money(v.sum)} <small>${(v.sum/spent*100).toFixed(0)}%</small></span></div>`).join('');
+
+  // insights
+  const ins = [];
+  const purchases = spendT.filter(t=>t.op==='Покупка');
+  if(cats.length){ const [c,v] = cats[0]; ins.push(['📊', `Больше всего уходит на <b>${esc(c.toLowerCase())}</b>: ${money(v.sum)}, это ${(v.sum/spent*100).toFixed(0)}% всех трат.`]); }
+  const small = purchases.filter(t=>-t.amt < 2000);
+  if(small.length >= 10) ins.push(['☕', `<b>${small.length} мелких покупок</b> до 2 000 ₸ вместе дали ${money(-small.reduce((s,t)=>s+t.amt,0))}. По отдельности незаметно, вместе — заметно.`]);
+  const red = spendT.filter(t=>t.cat==='Рассрочки Kaspi Red');
+  if(red.length) ins.push(['❄️', `Платежи <b>Kaspi Red</b>: ${red.length} раз на ${money(-red.reduce((s,t)=>s+t.amt,0))}. Внесите эти рассрочки во вкладку «Рассрочки», чтобы видеть общую нагрузку.`]);
+  const subs = {};
+  spendT.filter(t=>t.cat==='Подписки и сервисы').forEach(t=>{ const k=t.det.replace(/\*.*$/,'').trim(); subs[k]=(subs[k]||0)-t.amt; });
+  const subsL = Object.entries(subs).sort((a,b)=>b[1]-a[1]);
+  if(subsL.length){ const tot = subsL.reduce((s,x)=>s+x[1],0); ins.push(['🔁', `Подписки и сервисы: <b>${money(tot)}</b> (${subsL.slice(0,3).map(x=>esc(x[0])).join(', ')}). Проверьте, всеми ли вы пользуетесь.`]); }
+  const cafe = byCat['Кафе и еда'], groc = byCat['Продукты'];
+  if(cafe && groc && cafe.sum > groc.sum*0.5) ins.push(['🍜', `Кафе — <b>${money(cafe.sum)}</b>, продукты — ${money(groc.sum)}. Готовить дома обычно в 2–3 раза дешевле.`]);
+  const trOut = -spendT.filter(t=>t.cat==='Переводы людям').reduce((s,t)=>s+t.amt,0);
+  const trIn = incT.filter(t=>!/с карты другого банка|со своего/i.test(t.det)).reduce((s,t)=>s+t.amt,0);
+  if(trOut) ins.push(['👥', `Переводы людям: отправили <b>${money(trOut)}</b>, получили от людей ${money(trIn)}. ${trOut>trIn?'Вы чаще платите за других — проверьте, всё ли вернули.':'Баланс с друзьями в плюсе.'}`]);
+  const big = [...purchases].sort((a,b)=>a.amt-b.amt).slice(0,3);
+  if(big.length) ins.push(['💸', `Самые крупные покупки: ${big.map(t=>`${esc(t.det)} — <b>${money(-t.amt)}</b>`).join(', ')}.`]);
+  const inc30 = inc/nDays*30, sp30 = spent/nDays*30;
+  ins.push([sp30>inc30?'⚠️':'✅', sp30>inc30 ? `В этом темпе траты (${money(sp30)} за 30 дней) <b>больше поступлений</b> (${money(inc30)}).` : `Поступлений хватает: в 30 дней приходит ≈ ${money(inc30)}, уходит ≈ <b>${money(sp30)}</b>.`]);
+  $('sInsights').innerHTML = ins.map(([i,h])=>`<li data-i="${i}">${h}</li>`).join('');
+
+  // daily bars
+  const daily = {};
+  spendT.forEach(t=>daily[t.d]=(daily[t.d]||0)-t.amt);
+  const arr = []; for(let d=new Date(d1+'T00:00'); d<=new Date(d2+'T00:00'); d.setDate(d.getDate()+1)){
+    const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; arr.push([k, daily[k]||0]); }
+  const avg = spent/nDays, maxD = Math.max(...arr.map(a=>a[1]),1);
+  $('sDays').innerHTML = arr.map(([k,v])=>`<div class="${v>avg*2?'hi':''}" style="height:${v/maxD*100}%" title="${fmtD(k)}: ${money(v)}"></div>`).join('');
+  $('sD1').textContent = fmtD(d1); $('sD2').textContent = fmtD(d2);
+
+  // merchants
+  const mer = {};
+  spendT.filter(t=>t.op==='Покупка').forEach(t=>{ const m = mer[t.det] = mer[t.det]||{n:0,sum:0,cat:t.cat}; m.n++; m.sum-=t.amt; });
+  const catOpts = Object.keys(SCATS).filter(c=>c!=='Переводы людям'&&c!=='Рассрочки Kaspi Red');
+  $('sMerch').innerHTML = Object.entries(mer).sort((a,b)=>b[1].sum-a[1].sum).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r num">${v.n}</td><td class="r num">${money(v.sum)}</td>
+    <td><select class="mini" data-mcat="${esc(k)}">${catOpts.map(c=>`<option ${c===v.cat?'selected':''}>${c}</option>`).join('')}</select></td></tr>`).join('');
+
+  // tx list with filters
+  const fl = [['all','Все'],['out','Траты'],['in','Пополнения'],...cats.map(([c])=>[c,c])];
+  $('sFilt').innerHTML = fl.map(([k,l])=>`<button data-sf="${esc(k)}" class="${SFILTER===k?'on':''}">${esc(l)}</button>`).join('');
+  const shown = T.filter(t=> SFILTER==='all' || (SFILTER==='out'&&t.amt<0) || (SFILTER==='in'&&t.amt>0) || t.cat===SFILTER);
+  $('sTx').innerHTML = shown.map(t=>`<tr><td class="num" style="white-space:nowrap">${fmtD(t.d)}</td><td>${esc(t.det)}<br><small style="color:var(--muted)">${esc(t.op)}${['income','refund','own'].includes(t.cat)?'':' · '+esc(t.cat)}</small></td>
+    <td class="r num ${t.amt>0?'pos':'neg'}" style="white-space:nowrap">${t.amt>0?'+':'−'}${money(Math.abs(t.amt))}</td></tr>`).join('');
+}
+
+document.addEventListener('click', e => { const f = e.target.dataset.sf; if(f!==undefined){ SFILTER = f; renderStmt(); } });
+document.addEventListener('change', e => {
+  const m = e.target.dataset.mcat;
+  if(m!==undefined){ S.merchantCat[m] = e.target.value; toast('Категория сохранена'); render(); }
+});
+$('sClear').onclick = () => { if(confirm('Удалить загруженные операции выписки с сайта? Расходы, которые вы уже перенесли, останутся.')){ S.txns = []; render(); } };
+$('sImport').onclick = () => {
+  const incl = $('sInclTr').checked;
+  const have = new Set(S.expenses.map(e=>e.src).filter(Boolean));
+  let n = 0;
+  S.txns.forEach(t=>{
+    const cat = classify(t);
+    if(t.amt >= 0 || cat==='own' || cat==='Рассрочки Kaspi Red') return;
+    if(cat==='Переводы людям' && !incl) return;
+    if(have.has(t.key)) return;
+    const bName = TO_BUDGET[cat] || 'Другое';
+    const bc = S.categories.find(c=>c.name===bName) || S.categories.find(c=>c.name==='Другое') || S.categories[0];
+    S.expenses.push({id:uid(), amount:Math.round(-t.amt), cat:bc.id, date:t.d, note:t.det, src:t.key}); n++;
+  });
+  toast(n ? `Перенесено в «Расходы»: ${n}` : 'Новых операций для переноса нет');
+  if(S.txns.length){ // show the month with the most operations
+    const cnt = {}; S.txns.forEach(t=>{ const k = ym(new Date(t.d+'T00:00')); cnt[k]=(cnt[k]||0)+1; });
+    VIEW = +Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];
+  }
+  render();
+};
+
+/* ================= credit statement (Kaspi «Выписка по кредитам») ================= */
+const TERMS = [3,4,6,9,10,12,18,24,36];
+const parseMoney = s => parseFloat(s.replace(/[\s ]/g,'').replace(',','.'));
+const dmy = s => { const [d,m,y] = s.split('.'); return new Date((y.length===2?'20'+y:y), m-1, d); };
+
+// Rows are found by the operation date in the left column; each row's cells
+// (amount, loan type, "от <date>", details) sit at the same height or just below it.
+function parseCreditRows(pages){
+  const rows = [];
+  pages.forEach(items=>{
+    const anchors = items.filter(i=>/^\d{2}\.\d{2}\.\d{2,4}$/.test(i.s) && i.x < 90).sort((a,b)=>b.y-a.y);
+    anchors.forEach((a,k)=>{
+      const nextY = k+1 < anchors.length ? anchors[k+1].y : -Infinity;
+      const cell = items.filter(i=>i!==a && i.y <= a.y+2 && i.y > nextY+2)
+        .sort((p,q)=>(Math.round(q.y)-Math.round(p.y)) || (p.x-q.x));
+      const txt = cell.map(i=>i.s).join(' ').replace(/\s+/g,' ');
+      const am = txt.match(/([+-])\s?([\d  ]+,\d{2})\s?(т|₸)/);
+      if(!am) return;
+      const amt = parseMoney(am[2]) * (am[1]==='-'?-1:1);
+      if(!amt) return;
+      const ld = txt.match(/(\d{2}\.\d{2}\.\d{4})/);
+      const type = ((txt.match(/(Кредит[^\d]*?)\s+от(?=\s|$)/)||[])[1] || 'Кредит').trim();  // \b does not work with Cyrillic
+      const det = ((txt.match(/(Оплата[^\d]*?|Погашение[^\d]*?|Досрочн[^\d]*?|Выдача[^\d]*?|Зачислени[^\d]*?)(?=\s\d|$)/)||[])[1] || '').trim();
+      rows.push({date:a.s, amt, loanDate: ld ? ld[1] : null, type, det});
+    });
+  });
+  return rows;
+}
+
+function buildLoans(rows){
+  const map = {};
+  rows.filter(r=>r.amt<0 && r.loanDate).forEach(r=>{
+    const monthly = Math.round(-r.amt);
+    const key = `${r.type}|${r.loanDate}|${monthly}`;
+    const pd = dmy(r.date);
+    const L = map[key] = map[key] || {key, type:r.type, loanDate:r.loanDate, monthly, day:pd.getDate(), payMonths:[], early:/досрочн/i.test(r.det)};
+    const m = ym(pd); if(!L.payMonths.includes(m)) L.payMonths.push(m);
+    L.day = pd.getDate();
+  });
+  return Object.values(map).map(L=>{
+    L.loanM = ym(dmy(L.loanDate));
+    L.lastPaidM = Math.max(...L.payMonths);
+    const paid = Math.max(1, L.lastPaidM - L.loanM);
+    L.term = [3,6,12,24].find(t=>t >= paid+1) || paid+1;   // guess: still running after the last payment
+    const shortType = L.type.replace(/^Кредит на /i,'').toLowerCase();
+    L.name = `Кредит на ${shortType} от ${L.loanDate.slice(0,5)}`;
+    L.id = 'cr_' + L.key.replace(/[^\wа-яё]+/gi,'_');
+    return L;
+  }).sort((a,b)=>b.monthly-a.monthly);
+}
+const loanLeft = L => Math.max(0, L.loanM + L.term - L.lastPaidM);
+const loanPaid = L => Math.max(0, L.lastPaidM - L.loanM);
+
+function applyCredits(){
+  S.installments = S.installments.filter(it=>it.src!=='credit');
+  if(!S.credits) return;
+  S.credits.loans.forEach(L=>{
+    if(loanLeft(L) <= 0 && L.loanM + L.term < NOW) return;
+    S.installments.push({id:L.id, name:L.name, monthly:L.monthly, day:L.day, startM:L.loanM+1, endM:L.loanM+L.term, src:'credit'});
+    L.payMonths.forEach(m=>{ const k = ymKey(m); const a = S.paid[k] = S.paid[k]||[]; if(!a.includes(L.id)) a.push(L.id); });
+  });
+}
+
+async function handleCreditFiles(files){
+  const rows = [], seen = {}, periods = [];
+  for(const f of files){
+    try{
+      const {text, pages} = await pdfRead(f);
+      if(!isCreditStatement(text)){ go('stmt'); return handleFiles(files); }  // Kaspi Gold statement dropped here
+      const per = text.match(/за период с (\d{2}\.\d{2}\.\d{2,4}) по (\d{2}\.\d{2}\.\d{2,4})/);
+      if(per) periods.push(dmy(per[1]), dmy(per[2]));
+      parseCreditRows(pages).forEach(r=>{
+        const k = `${r.date}|${r.amt}|${r.loanDate}`; seen[k] = (seen[k]||0)+1;
+        if(seen[k] === 1 || files.length === 1) rows.push(r);
+      });
+    } catch(err){ toast(err.message || 'Не получилось прочитать файл'); console.error(err); return; }
+  }
+  const loans = buildLoans(rows);
+  if(!loans.length){ toast('Не нашли платежей по кредитам в этой выписке'); return; }
+  const dates = (periods.length ? periods : rows.map(r=>dmy(r.date))).sort((a,b)=>a-b);
+  const iso = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+  const replaced = !!S.credits;
+  S.credits = {from:iso(dates[0]), to:iso(dates[dates.length-1]), loans};
+  applyCredits();
+  toast((replaced ? 'Старая выписка заменена. ' : '') + `Найдено кредитов: ${loans.length}. Они добавлены в рассрочки.`);
+  render();
+}
+
+function renderCredits(){
+  const C = S.credits;
+  $('credOut').style.display = C ? 'block' : 'none';
+  if(!C) return;
+  const loans = C.loans, total = loans.reduce((s,L)=>s+(loanLeft(L)>0?L.monthly:0),0);
+  const lastPay = Math.max(...C.loans.map(L=>L.lastPaidM));
+  const paidSum = loans.filter(L=>L.payMonths.includes(lastPay)).reduce((s,L)=>s+L.monthly,0);
+  const days = [...new Set(loans.map(L=>L.day))].sort((a,b)=>a-b);
+  const nPaid = loans.filter(L=>L.payMonths.includes(lastPay)).length;
+  $('credInfo').innerHTML = `Выписка по кредитам: ${fmtD(C.from)} – ${fmtD(C.to)} ${C.to.slice(0,4)} · За ${monthName(lastPay,{month:'long'}).replace(/ь$/,'ь')} списано <b>${money(paidSum)}</b> по ${nPaid} ${nPaid%10===1&&nPaid%100!==11?'кредиту':'кредитам'}.`;
+  $('crMonthly').textContent = money(total);
+  const inc = incomeTotal();
+  $('crMonthlyS').textContent = (inc ? `${(total/inc*100).toFixed(0)}% дохода · ` : '') + `списание ${days.join(', ')}-го числа`;
+  $('crCount').textContent = loans.filter(L=>loanLeft(L)>0).length;
+  $('crCountS').textContent = `из ${loans.length} в выписке`;
+  $('crDebt').textContent = money(loans.reduce((s,L)=>s+L.monthly*loanLeft(L),0));
+  const endM = Math.max(...loans.map(L=>L.loanM+L.term));
+  $('crEnd').textContent = monthName(endM);
+  const maxM = Math.max(...loans.map(L=>L.monthly),1);
+  $('credRows').innerHTML = loans.map((L,i)=>{
+    const left = loanLeft(L), opts = [...new Set([...TERMS, L.term])].sort((a,b)=>a-b);
+    return `<tr class="${left?'':'done'}">
+      <td><input class="inline" style="text-align:left;max-width:220px" data-cname="${i}" value="${esc(L.name)}"></td>
+      <td class="num">${L.loanDate}</td>
+      <td class="r num">${money(L.monthly)}</td>
+      <td class="r"><select class="mini" data-cterm="${i}">${opts.map(t=>`<option value="${t}" ${t===L.term?'selected':''}>${t} мес.</option>`).join('')}</select></td>
+      <td class="r num">${loanPaid(L)} мес.</td>
+      <td class="r num">${left ? left+' мес.' : 'закрыт'}</td>
+      <td class="r num">${money(L.monthly*left)}</td>
+      <td style="width:110px"><div class="track" style="height:8px;background:var(--sand)"><div style="height:100%;width:${L.monthly/maxM*100}%;background:var(--green)"></div></div></td></tr>`;
+  }).join('');
+}
+
+$('cFile').onchange = e => { handleCreditFiles([...e.target.files]); e.target.value=''; };
+const cDrop = $('cDrop');
+['dragenter','dragover'].forEach(ev=>cDrop.addEventListener(ev, e=>{e.preventDefault(); cDrop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>cDrop.addEventListener(ev, e=>{e.preventDefault(); cDrop.classList.remove('over');}));
+cDrop.addEventListener('drop', e => handleCreditFiles([...e.dataTransfer.files].filter(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name))));
+document.addEventListener('change', e => {
+  const d = e.target.dataset;
+  if(d.cterm !== undefined){ S.credits.loans[+d.cterm].term = +e.target.value; applyCredits(); render(); }
+  if(d.cname !== undefined){ S.credits.loans[+d.cname].name = e.target.value.trim() || S.credits.loans[+d.cname].name; applyCredits(); render(); }
+});
+$('credApply').onclick = () => { applyCredits(); render(); toast('Рассрочки обновлены'); go('overview'); };
+$('credClear').onclick = () => {
+  if(confirm('Убрать выписку по кредитам и добавленные из неё рассрочки?')){ S.credits = null; applyCredits(); render(); }
+};
+
+/* ================= reminders ================= */
+const pad2 = n => String(n).padStart(2,'0');
+const icsDate = d => `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}`;
+const icsEsc = s => String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+function icsFold(line){ // fold lines longer than 75 bytes (RFC 5545)
+  const enc = new TextEncoder(); let out = '', cur = '', bytes = 0;
+  for(const ch of line){
+    const b = enc.encode(ch).length;
+    if(bytes + b > 73){ out += cur + '\r\n '; cur = ''; bytes = 1; }
+    cur += ch; bytes += b;
+  }
+  return out + cur;
+}
+const TRIGGERS = {'0':'PT9H', '1':'-PT15H', '3':'-P2DT15H'};
+function buildIcs(list){
+  const lead = $('remLead').value, t = today();
+  const now = new Date(), stamp = now.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Snowball//Student budget//RU','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Snowball — платежи'];
+  let n = 0;
+  list.forEach(it=>{
+    for(let m = Math.max(NOW, it.startM); m <= it.endM; m++){
+      if(m===NOW && isPaid(it.id, NOW)) continue;
+      const d = new Date(Math.floor(m/12), m%12, Math.min(it.day, daysInMonth(m)));
+      if(d < t) continue;
+      const end = new Date(d); end.setDate(end.getDate()+1);
+      const left = it.endM - m;
+      L.push('BEGIN:VEVENT', `UID:${it.id}-${ymKey(m)}@snowball`, `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${icsDate(d)}`, `DTEND;VALUE=DATE:${icsDate(end)}`,
+        `SUMMARY:${icsEsc(`💳 Платёж: ${it.name} — ${money(it.monthly)}`)}`,
+        `DESCRIPTION:${icsEsc(`Рассрочка «${it.name}»: ${money(it.monthly)}.\n${left ? `После этого платежа останется ${left} мес.` : 'Это последний платёж! 🎉'}\nНе забудьте отметить оплату на сайте Snowball.`)}`,
+        'TRANSP:TRANSPARENT',
+        'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(`Платёж ${money(it.monthly)} — ${it.name}`)}`,`TRIGGER;RELATED=START:${TRIGGERS[lead]}`,'END:VALARM',
+        'END:VEVENT');
+      n++;
+    }
+  });
+  L.push('END:VCALENDAR');
+  return {text: L.map(icsFold).join('\r\n') + '\r\n', n};
+}
+function downloadIcs(list, name){
+  const {text, n} = buildIcs(list);
+  if(!n){ toast('Будущих платежей нет'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type:'text/calendar;charset=utf-8'}));
+  a.download = name; a.click();
+  toast(`В календарь: ${n} напоминаний. Откройте скачанный файл.`);
+}
+$('remAll').onclick = () => downloadIcs(S.installments.filter(it=>it.endM>=NOW), 'snowball-platezhi.ics');
+$('remLead').onchange = e => { S.remindLead = e.target.value; save(); };
+if(S.remindLead) $('remLead').value = S.remindLead;
+
+function renderRemBar(){
+  const t = today();
+  const items = S.installments.filter(it=>instActive(it,NOW) && !isPaid(it.id,NOW)).map(it=>{
+    const d = new Date(Math.floor(NOW/12), NOW%12, Math.min(it.day, daysInMonth(NOW)));
+    return {it, d, diff:Math.round((d-t)/864e5)};
+  }).filter(x=>x.diff<=3).sort((a,b)=>a.d-b.d);
+  // one bar per payment date, so 12 loans due on the 2nd show as one line
+  const byDay = {};
+  items.forEach(x=>{ (byDay[x.diff] = byDay[x.diff] || []).push(x); });
+  $('remBar').innerHTML = Object.keys(byDay).map(Number).sort((a,b)=>a-b).map(diff=>{
+    const g = byDay[diff], d = g[0].d, sum = g.reduce((s,x)=>s+ +x.it.monthly,0);
+    const what = g.length===1 ? `Платёж за «${esc(g[0].it.name)}»` : `${g.length} платежей`;
+    const when = diff<0 ? `был ${d.toLocaleString('ru-RU',{day:'numeric',month:'long'})} — <b>вы ${g.length===1?'его':'их'} отметили?</b>` : diff===0 ? '<b>сегодня</b>' : diff===1 ? '<b>завтра</b>' : `<b>через ${diff} дня</b>`;
+    return `<div class="rembar ${diff>1?'soft':''}"><span>🔔 ${what} на <b>${money(sum)}</b> ${when}</span>
+      <button class="btn sm" data-paynow="${g.map(x=>x.it.id).join(',')}">${g.length===1?'Я оплатил':'Оплатил все'}</button></div>`;
+  }).join('');
+}
+
+/* ================= lessons ================= */
+S.lessonsDone = S.lessonsDone || {};
+const LESSONS = [
+{ id:'installment', icon:'💳', title:'Рассрочка, кредит и «0%»', time:5, video:'videos/lesson1.mp4', videoLen:'1 мин 12 с',
+  sub:'Почему рассрочка без процентов не всегда бесплатная и что проверить до нажатия «Купить».',
+  body:`
+<p class="lead">«0-0-12» звучит как бесплатные деньги. Иногда так и есть, а иногда цена рассрочки спрятана в цене товара.</p>
+<h4>Рассрочка и кредит — не одно и то же</h4>
+<table class="cmp"><tr><th></th><th>Рассрочка</th><th>Кредит</th></tr>
+<tr><td>Что это</td><td>Вы платите цену товара частями</td><td>Банк даёт деньги под процент</td></tr>
+<tr><td>Переплата банку</td><td>Обычно нет — банку платит магазин</td><td>Есть: проценты и комиссии</td></tr>
+<tr><td>Где подвох</td><td>Магазин может заложить комиссию в цену</td><td>Реальная ставка выше рекламной</td></tr></table>
+<h4>Где прячется цена рассрочки</h4>
+<p>Магазин платит банку комиссию за рассрочку. Иногда он отдаёт её из своей прибыли, а иногда поднимает цену. Поэтому один и тот же телефон может стоить по-разному: со скидкой при оплате сразу и дороже в рассрочку.</p>
+<div class="ex">Телефон: <b>180 000 ₸</b> при оплате сразу или <b>12 × 16 000 ₸ = 192 000 ₸</b> в рассрочку.<br>Реальная цена рассрочки — <b>12 000 ₸</b>, это почти 7% за год.</div>
+<h4>Три вопроса перед покупкой</h4>
+<ol><li><b>Сколько я заплачу всего?</b> Умножьте платёж на число месяцев.</li>
+<li><b>Есть ли эта вещь дешевле?</b> Сравните цену при оплате сразу и в других магазинах.</li>
+<li><b>Потяну ли я все рассрочки вместе?</b> Не только эту, а сумму всех платежей в месяц.</li></ol>
+<div class="takeaway">💡 Сравнивайте не платёж в месяц, а итоговую сумму. Маленький платёж — это способ сделать покупку лёгкой, а не дешёвой.</div>`,
+  quiz:[
+    {q:'Телефон стоит 200 000 ₸ сразу или 12 платежей по 18 000 ₸. Какая переплата?', opts:['0 ₸ — это же рассрочка','16 000 ₸','18 000 ₸','216 000 ₸'], a:1, why:'12 × 18 000 = 216 000 ₸. Это на 16 000 ₸ больше, чем при оплате сразу.'},
+    {q:'Что важнее всего сравнить перед покупкой в рассрочку?', opts:['Размер платежа в месяц','Итоговую сумму и цену при оплате сразу','Срок рассрочки','Цвет товара'], a:1, why:'Маленький платёж может скрывать дорогую покупку. Итоговая сумма показывает реальную цену.'}],
+  tool:['check','Посчитать реальную цену покупки'] },
+
+{ id:'snowball', icon:'❄️', title:'Снежный ком: когда рассрочек слишком много', time:4,
+  sub:'Каждая рассрочка кажется маленькой. Как понять, что вместе их уже слишком много.',
+  body:`
+<p class="lead">Ноутбук — 5 000 ₸ в месяц. Телефон — 4 000 ₸. Курсы, кроссовки, наушники… Через полгода это уже 20 000 ₸ каждый месяц.</p>
+<h4>Почему так происходит</h4>
+<p>Мы оцениваем каждую покупку отдельно: «3 000 ₸ в месяц — это немного». Но платим за все сразу. Приложения банков показывают рассрочки по одной, и общая сумма остаётся незаметной.</p>
+<h4>Сколько — это нормально</h4>
+<p>Ориентир — доля всех платежей по долгам от вашего дохода в месяц:</p>
+<table class="cmp"><tr><th>Доля дохода</th><th>Что это значит</th></tr>
+<tr><td>до 20%</td><td>✅ Комфортно</td></tr>
+<tr><td>20–30%</td><td>⚠️ Осторожно: новых рассрочек лучше не брать</td></tr>
+<tr><td>больше 30%</td><td>⛔ Снежный ком: любая неожиданность — и денег не хватит</td></tr></table>
+<h4>Как не скатиться</h4>
+<ul><li>Держите все рассрочки в одном списке и смотрите на <b>общую сумму</b>.</li>
+<li>Правило «одна вышла — одна вошла»: новая рассрочка только после того, как закончилась старая.</li>
+<li>Не покупайте «до круглой суммы» и не добавляйте мелочи в рассрочку.</li></ul>
+<h4>Если рассрочек уже слишком много</h4>
+<p>Сначала платите всё вовремя, чтобы не было просрочек. Потом гасите досрочно одну рассрочку за другой. Есть два способа:</p>
+<ul><li><b>Метод «снежного кома»</b>: сначала самый маленький долг. Он быстро закрывается, и появляется мотивация.</li>
+<li><b>Метод «лавины»</b>: сначала самый дорогой долг, с наибольшей ставкой. Так переплата меньше.</li></ul>
+<div class="takeaway">💡 Опасна не одна большая покупка, а много маленьких. Смотрите на общую сумму платежей, а не на каждый отдельно.</div>`,
+  quiz:[
+    {q:'Доход 100 000 ₸ в месяц, все рассрочки вместе — 35 000 ₸. Как это оценить?', opts:['Комфортно','Осторожно','Опасно: больше 30% дохода'], a:2, why:'35 000 из 100 000 — это 35%. Больше 30% — зона снежного кома.'},
+    {q:'Что такое метод «снежного кома» в погашении долгов?', opts:['Брать новый долг, чтобы закрыть старый','Сначала гасить самый маленький долг','Платить только минимальные платежи'], a:1, why:'Маленький долг закрывается быстро, это даёт мотивацию двигаться дальше.'}],
+  tool:['inst','Посмотреть мою нагрузку'] },
+
+{ id:'late', icon:'⏰', title:'Что будет, если пропустить платёж', time:4,
+  sub:'Пеня, кредитная история и что делать, если денег не хватает.',
+  body:`
+<p class="lead">Один забытый платёж кажется мелочью. Но он может стоить дороже, чем кажется, и запомниться надолго.</p>
+<h4>Что происходит при просрочке</h4>
+<ol><li><b>Штраф или пеня</b> — по условиям вашего договора. Их видно в приложении банка.</li>
+<li><b>Запись в кредитной истории.</b> Банки передают данные о платежах в кредитные бюро. Другие банки видят просрочки, когда вы потом просите кредит, ипотеку или даже рассрочку.</li>
+<li><b>Если долг долго не платить</b> — звонки, коллекторы, суд. В крайних случаях — исполнительное производство и ограничения, например на выезд за границу.</li></ol>
+<div class="box warn"><p><b>Кредитная история живёт годами.</b> Просрочка в 19 лет может помешать взять ипотеку в 27.</p></div>
+<h4>Если понимаете, что не успеваете заплатить</h4>
+<ul><li><b>Свяжитесь с банком до даты платежа.</b> Спросите про отсрочку или изменение графика. До просрочки вариантов больше.</li>
+<li><b>Не берите микрозайм, чтобы закрыть рассрочку.</b> У микрозаймов ставки намного выше, и долг растёт.</li>
+<li>Урежьте траты на месяц: кафе, такси, подписки. Именно поэтому нужна подушка безопасности (урок 5).</li></ul>
+<h4>Проверьте свою кредитную историю</h4>
+<p>Узнать, что о вас знают банки, можно в кредитном бюро — например, через eGov или сайт Первого кредитного бюро. Раз в год это можно сделать бесплатно.</p>
+<div class="takeaway">💡 Напоминание в календаре стоит 0 ₸. Просрочка — штраф и испорченная история. Поставьте напоминания на все платежи.</div>`,
+  quiz:[
+    {q:'Через неделю платёж, а вы понимаете, что денег не будет. Что лучше сделать?', opts:['Ничего, банк сам разберётся','Заранее написать в банк и спросить про отсрочку','Взять микрозайм'], a:1, why:'До просрочки у банка больше вариантов помочь, а у вас — меньше штрафов.'},
+    {q:'Кто увидит вашу просрочку?', opts:['Никто','Только ваш банк','Другие банки — через кредитную историю'], a:2, why:'Данные о платежах передаются в кредитные бюро, и их видят все банки.'}],
+  tool:['inst','Поставить напоминания о платежах'] },
+
+{ id:'budget', icon:'📋', title:'Бюджет студента за 15 минут', time:5,
+  sub:'Простой план: сколько можно тратить в день и куда девать остальное.',
+  body:`
+<p class="lead">Бюджет — это не таблица на 50 строк. Это ответ на один вопрос: сколько я могу потратить сегодня, чтобы хватило до конца месяца?</p>
+<h4>Четыре шага</h4>
+<ol><li><b>Доходы.</b> Стипендия, деньги от родителей, подработка — сколько приходит в месяц.</li>
+<li><b>Обязательные платежи.</b> Рассрочки, связь, проезд, общежитие или аренда. Вычтите их сразу.</li>
+<li><b>Распределите остаток.</b> Например, по правилу 50/30/20.</li>
+<li><b>Раз в неделю сверяйтесь.</b> Загрузите выписку или запишите траты — 5 минут.</li></ol>
+<h4>Правило 50/30/20</h4>
+<table class="cmp"><tr><th>Доля</th><th>На что</th></tr>
+<tr><td>50%</td><td>Нужное: еда, транспорт, связь, учёба</td></tr>
+<tr><td>30%</td><td>Желания: кафе, кино, одежда, подписки</td></tr>
+<tr><td>20%</td><td>Накопления и подушка безопасности</td></tr></table>
+<p>Если после рассрочек денег совсем мало, начните с 80/10/10. Главное — откладывать хоть что-то.</p>
+<h4>Деньги в день</h4>
+<div class="ex">Осталось <b>45 000 ₸</b> до стипендии, до неё <b>15 дней</b>.<br>Можно тратить <b>3 000 ₸ в день</b>. Потратили сегодня меньше — завтра можно чуть больше.</div>
+<div class="takeaway">💡 Бюджет работает, если он простой. Одна цифра «сколько можно сегодня» полезнее подробной таблицы, которую никто не ведёт.</div>`,
+  quiz:[
+    {q:'Доход 120 000 ₸, рассрочки 20 000 ₸. Сколько откладывать по правилу 50/30/20 от остатка?', opts:['24 000 ₸','20 000 ₸','30 000 ₸'], a:1, why:'Остаток 100 000 ₸, 20% от него — 20 000 ₸.'},
+    {q:'Что вычитать из дохода первым?', opts:['Кафе и развлечения','Обязательные платежи: рассрочки, связь, проезд','Накопления'], a:1, why:'Обязательные платежи нельзя пропустить, поэтому их вычитают сразу.'}],
+  tool:['budget','Составить мой бюджет'] },
+
+{ id:'cushion', icon:'🛟', title:'Подушка безопасности и накопления', time:4,
+  sub:'Зачем откладывать, сколько и где хранить, чтобы деньги не таяли.',
+  body:`
+<p class="lead">Разбился телефон, задержали стипендию, заболели. Без запаса денег почти любая неожиданность превращается в новую рассрочку или долг.</p>
+<h4>Сколько нужно</h4>
+<ul><li><b>Первая цель</b> — расходы на 1 месяц.</li>
+<li><b>Дальше</b> — на 3 месяца.</li></ul>
+<p>Звучит много, но если откладывать по 500 ₸ в день, за полгода получится около 90 000 ₸.</p>
+<h4>Заплатите сначала себе</h4>
+<p>Откладывайте в день, когда пришли деньги, а не «что останется в конце месяца» — в конце обычно не остаётся ничего. Удобно настроить автоперевод на отдельный счёт.</p>
+<h4>Где хранить</h4>
+<ul><li><b>Наличные дома</b> — деньги теряют ценность из-за инфляции и легко тратятся.</li>
+<li><b>Депозит в банке</b> — на деньги начисляются проценты. Вклады в банках Казахстана защищены системой гарантирования депозитов в пределах установленной суммы.</li>
+<li>Подушку держите там, откуда её можно быстро снять. Рискованные вложения — не для подушки.</li></ul>
+<h4>Сила сложного процента</h4>
+<div class="ex">Откладываете <b>10 000 ₸ в месяц</b> под 12% годовых (для примера).<br>Через 3 года вложено 360 000 ₸, а на счёте ≈ <b>431 000 ₸</b>. Около 71 000 ₸ — это проценты, которые банк начислил на ваши деньги и на прошлые проценты.</div>
+<div class="takeaway">💡 Подушка — это то, что защищает вас от новых долгов. Начните с маленькой суммы, но регулярно.</div>`,
+  quiz:[
+    {q:'Какая первая цель для подушки безопасности?', opts:['1 000 000 ₸','Расходы на 1 месяц','Сколько получится'], a:1, why:'Расходы на 1 месяц — реальная цель, которая уже защищает от большинства неожиданностей.'},
+    {q:'Когда лучше откладывать деньги?', opts:['В конце месяца, что останется','Сразу, когда пришли деньги','Когда будет большая сумма'], a:1, why:'«Заплатите сначала себе»: в конце месяца обычно ничего не остаётся.'}],
+  tool:['budget','Добавить накопления в бюджет'] },
+
+{ id:'rates', icon:'📈', title:'Ставки: номинальная, эффективная и правило 72', time:5,
+  sub:'Как читать ставку в рекламе кредита и считать, как быстро растут деньги и долги.',
+  body:`
+<p class="lead">В рекламе пишут одну ставку, а платите вы по другой. Разберёмся, в чём разница.</p>
+<h4>Номинальная и эффективная ставка</h4>
+<p><b>Номинальная ставка</b> — та, что в рекламе, например «24% годовых». Но проценты обычно начисляются каждый месяц, и проценты начисляются уже на проценты.</p>
+<p><b>Эффективная ставка</b> учитывает это и все комиссии. В Казахстане её называют <b>ГЭСВ</b> — годовая эффективная ставка вознаграждения. Банк обязан её указывать.</p>
+<div class="ex">Формула: <b>EAR = (1 + r / n)<sup>n</sup> − 1</b>, где r — номинальная ставка, n — число начислений в год.<br>24% с ежемесячным начислением: (1 + 0,24/12)<sup>12</sup> − 1 = <b>26,8%</b> в год.</div>
+<div class="box"><p>Сравнивая кредиты, смотрите только на <b>ГЭСВ</b>. Именно она показывает полную цену денег.</p></div>
+<h4>Правило 72</h4>
+<p>Чтобы прикинуть, за сколько лет сумма удвоится, разделите 72 на ставку в процентах.</p>
+<ul><li>Депозит под 12% — деньги удвоятся примерно за <b>6 лет</b>.</li>
+<li>Долг под 36% без выплат — удвоится примерно за <b>2 года</b>.</li></ul>
+<div class="takeaway">💡 Сложный процент работает в обе стороны: на накоплениях — на вас, на долгах — против вас.</div>`,
+  quiz:[
+    {q:'Номинальная ставка 12% годовых, начисление ежемесячно. Какая эффективная ставка?', opts:['12%','≈ 12,7%','24%'], a:1, why:'(1 + 0,12/12)^12 − 1 ≈ 12,68%. Эффективная ставка всегда выше номинальной, если проценты начисляются чаще раза в год.'},
+    {q:'По правилу 72: за сколько лет удвоится долг под 24% годовых?', opts:['≈ 3 года','≈ 6 лет','≈ 10 лет'], a:0, why:'72 / 24 = 3 года.'}],
+  tool:null },
+
+{ id:'fraud', icon:'🛡️', title:'Мошенники: как не потерять деньги', time:4,
+  sub:'Звонки «из банка», дропперство и фейковые объявления.',
+  body:`
+<p class="lead">Студенты — частая цель мошенников: много покупок онлайн, много переводов и желание быстро заработать.</p>
+<h4>Звонок «из банка»</h4>
+<p>«Служба безопасности», «с вашей карты пытаются списать деньги», «переведите на безопасный счёт» — это мошенники.</p>
+<div class="box warn"><p><b>Банк никогда не просит</b> код из SMS, CVV-код, пароль или перевести деньги «на безопасный счёт». Положите трубку и сами позвоните по номеру из приложения банка.</p></div>
+<h4>«Лёгкий заработок»: дропперство</h4>
+<p>«Заработай 20 000 ₸: просто прими переводы на свою карту и перешли дальше» или «дай карту на время». Через вашу карту проводят украденные деньги. Отвечать за это будете вы — вплоть до уголовной ответственности.</p>
+<h4>Другие схемы</h4>
+<ul><li><b>Предоплата</b> за товар по объявлению, который потом не приходит.</li>
+<li><b>Фейковые ссылки</b>: «вы выиграли», «оплатите доставку». Страница похожа на банк, но адрес другой.</li>
+<li><b>Кредит «для друга»</b> на ваше имя. Платить придётся вам.</li></ul>
+<h4>Если уже случилось</h4>
+<ol><li>Сразу заблокируйте карту в приложении банка.</li>
+<li>Позвоните в банк по официальному номеру.</li>
+<li>Подайте заявление в полицию (102).</li></ol>
+<div class="takeaway">💡 Никому не говорите коды из SMS и не передавайте свою карту. Ни за какие деньги.</div>`,
+  quiz:[
+    {q:'Звонят из «службы безопасности банка» и просят продиктовать код из SMS. Что делать?', opts:['Продиктовать — это же банк','Положить трубку и самому позвонить в банк','Попросить перезвонить позже'], a:1, why:'Банк никогда не просит коды из SMS. Это всегда мошенники.'},
+    {q:'Предлагают 20 000 ₸ за то, чтобы через вашу карту прошли переводы. Это…', opts:['Подработка','Дропперство — участие в мошенничестве','Нормальная услуга'], a:1, why:'Через вашу карту отмывают украденные деньги. Ответственность ляжет на вас.'}],
+  tool:null },
+
+{ id:'impulse', icon:'🛒', title:'Импульсивные покупки', time:3,
+  sub:'Простые приёмы, чтобы не покупать то, что не нужно.',
+  body:`
+<p class="lead">Маркетплейсы и «купи сейчас — плати потом» сделаны так, чтобы покупать было легко и быстро. Вот как вернуть себе паузу.</p>
+<h4>Правило 24 часов</h4>
+<p>Захотелось купить что-то не из списка — добавьте в «избранное» и подождите сутки. Для дорогих вещей — 3 дня. Часто желание проходит само.</p>
+<h4>Цена в часах работы</h4>
+<div class="ex">Подработка: <b>1 500 ₸ в час</b>. Кроссовки за 45 000 ₸ = <b>30 часов работы</b>.<br>Стоят ли они почти недели вашего труда?</div>
+<h4>Уберите лёгкость</h4>
+<ul><li>Удалите сохранённую карту из маркетплейсов и приложений доставки.</li>
+<li>Отключите уведомления о скидках и распродажах.</li>
+<li>Ведите список нужных покупок и покупайте по нему.</li></ul>
+<h4>Проверка перед рассрочкой</h4>
+<p>Спросите себя: «Купил бы я это, если бы пришлось заплатить всю сумму сегодня?» Если нет — рассрочка просто делает покупку незаметной.</p>
+<div class="takeaway">💡 Пауза между «хочу» и «купил» — самый дешёвый способ сэкономить.</div>`,
+  quiz:[
+    {q:'Вы зарабатываете 1 500 ₸ в час. Сколько часов работы стоит вещь за 30 000 ₸?', opts:['15 часов','20 часов','30 часов'], a:1, why:'30 000 / 1 500 = 20 часов.'}],
+  tool:['stmt','Посмотреть мои мелкие траты'] },
+];
+let OPEN_LESSON = null;
+const lessonAnswers = {};
+
+function renderLessons(){
+  const done = LESSONS.filter(l=>S.lessonsDone[l.id]).length;
+  $('lProgBar').style.width = (done/LESSONS.length*100)+'%';
+  $('lProgTxt').textContent = `${done} из ${LESSONS.length} пройдено`;
+  $('lessonCards').innerHTML = LESSONS.map((l,i)=>`<button class="lcard ${S.lessonsDone[l.id]?'done':''}" data-lesson="${l.id}">
+    <span class="n">${l.icon}</span><b>${i+1}. ${l.title}</b><p>${l.sub}</p>
+    <span class="meta"><span>⏱ ${l.time} мин${l.video?' · 🎬 видео':''}</span><span>${S.lessonsDone[l.id]?'✓ Пройден':'Начать →'}</span></span></button>`).join('');
+}
+function openLesson(id){
+  OPEN_LESSON = id;
+  const i = LESSONS.findIndex(l=>l.id===id), l = LESSONS[i];
+  lessonAnswers[id] = {};
+  const prev = LESSONS[i-1], next = LESSONS[i+1];
+  $('learnReader').innerHTML = `
+    <button class="back" data-lback>← Все уроки</button>
+    <div class="eyebrow">Урок ${i+1} из ${LESSONS.length} · ${l.time} мин</div>
+    <h2>${l.icon} ${l.title}</h2>
+    ${l.video ? `<div class="lvideo"><video controls playsinline preload="metadata" src="${l.video}"></video><p>🎧 Видеоурок с озвучкой · ${l.videoLen}. Ниже — то же самое текстом и тест.</p></div>` : ''}
+    ${l.body}
+    <h4>Проверьте себя</h4>
+    ${l.quiz.map((q,qi)=>`<div class="quiz" data-q="${qi}"><div class="q">${qi+1}. ${q.q}</div>
+      ${q.opts.map((o,oi)=>`<button class="opt" data-qi="${qi}" data-oi="${oi}">${o}</button>`).join('')}
+      <div class="why"></div></div>`).join('')}
+    <div id="lDone" class="takeaway" style="display:${S.lessonsDone[id]?'block':'none'};background:var(--ink);color:var(--cream)">✓ Урок пройден!</div>
+    ${l.tool?`<button class="btn mint" data-go="${l.tool[0]}">${l.tool[1]} →</button>`:''}
+    <div class="lnav">
+      ${prev?`<button class="btn ghost" data-lesson="${prev.id}">← ${prev.title}</button>`:'<span></span>'}
+      ${next?`<button class="btn" data-lesson="${next.id}">${next.title} →</button>`:'<button class="btn" data-lback>К списку уроков</button>'}
+    </div>`;
+  $('learnList').style.display = 'none';
+  $('learnReader').style.display = 'block';
+  go('learn');
+}
+function closeLesson(){ OPEN_LESSON = null; $('learnReader').style.display='none'; $('learnList').style.display='block'; renderLessons(); window.scrollTo({top:0}); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-lesson],[data-lback],[data-oi],[data-ics],[data-paynow]');
+  if(!t) return;
+  const d = t.dataset;
+  if(d.lesson) openLesson(d.lesson);
+  else if(d.lback !== undefined) closeLesson();
+  else if(d.oi !== undefined){
+    const l = LESSONS.find(x=>x.id===OPEN_LESSON), qi = +d.qi, q = l.quiz[qi], ok = +d.oi === q.a;
+    const box = t.closest('.quiz');
+    t.classList.add(ok?'right':'wrong');
+    if(ok) box.querySelectorAll('.opt').forEach(b=>b.disabled = true);
+    const why = box.querySelector('.why'); why.style.display='block';
+    why.innerHTML = (ok?'✅ <b>Верно.</b> ':'❌ <b>Не совсем.</b> Попробуйте ещё раз. ') + (ok?q.why:'');
+    if(ok) lessonAnswers[OPEN_LESSON][qi] = true;
+    if(l.quiz.every((_,k)=>lessonAnswers[OPEN_LESSON][k])){
+      if(!S.lessonsDone[l.id]){ S.lessonsDone[l.id] = true; save(); toast('Урок пройден! 🎉'); }
+      $('lDone').style.display = 'block';
+    }
+  }
+  else if(d.ics){ const it = S.installments.find(x=>x.id===d.ics); downloadIcs([it], `snowball-${it.name.replace(/[^\wа-яё]+/gi,'-')}.ics`); }
+  else if(d.paynow){ const k = ymKey(NOW); const a = S.paid[k] = S.paid[k]||[]; d.paynow.split(',').forEach(id=>{ if(!a.includes(id)) a.push(id); }); toast('Отмечено как оплачено'); render(); }
+});
+// returning to the lesson list when the tab is clicked
+$('tabs').addEventListener('click', e => { if(e.target.dataset.v==='learn' && OPEN_LESSON) closeLesson(); });
+
+document.querySelector('#expForm [name=date]').value = todayStr();
+render();
+</script>
+</body>
+</html>
