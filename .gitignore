@@ -19,3 +19,9 @@ remotion-plugin/
 # OS files
 Thumbs.db
 .DS_Store
+
+# telegram bot
+bot/.env
+bot/data.json
+bot/data.tmp
+__pycache__/
