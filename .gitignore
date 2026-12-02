@@ -25,3 +25,5 @@ bot/.env
 bot/data.json
 bot/data.tmp
 __pycache__/
+bot/service-account.json
+*-firebase-adminsdk-*.json

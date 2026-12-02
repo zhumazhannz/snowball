@@ -534,8 +534,8 @@
       <p style="opacity:.6;font-size:13px;margin-top:12px"><b>iPhone:</b> откройте скачанный файл → «Добавить все». <b>Android:</b> откройте файл через Google Календарь. Отдельную рассрочку можно добавить кнопкой 🔔 в списке выше.</p>
       <div class="tgbox">
         <div>
-          <b>Или напоминания в Telegram</b>
-          <p>Бот пришлёт сообщение перед платежом, в день платежа и на следующий день, если вы не отметили оплату. Отметить можно прямо в чате.</p>
+          <b>Telegram-бот: напоминания и траты одним сообщением</b>
+          <p id="tgDesc">Бот пришлёт сообщение перед платежом и в день платежа, а траты можно записывать прямо в чате: «1500 обед».</p>
         </div>
         <button class="btn ghost" id="tgLink" type="button">Подключить Telegram</button>
       </div>
@@ -806,7 +806,7 @@ $('mNext').onclick = () => { VIEW++; render(); };
 /* ================= render ================= */
 function render(){
   $('mLabel').textContent = monthName(VIEW);
-  renderOverview(); renderInst(); renderExp(); renderBudget(); renderCheck(); renderStmt(); renderRemBar(); renderLessons(); renderCredits();
+  renderOverview(); renderInst(); renderExp(); renderBudget(); renderCheck(); renderStmt(); renderRemBar(); renderLessons(); renderCredits(); renderTg();
   save();
 }
 
@@ -1458,7 +1458,31 @@ function tgCode(){
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   return {code:'SB1:'+b64, n:items.length};
 }
+function renderTg(){
+  const cloudUid = window.SBCloud && window.SBCloud.uid();
+  const linked = cloudUid && S.tg && S.tg.linked;
+  $('tgLink').textContent = linked ? 'Открыть бота' : 'Подключить Telegram';
+  $('tgDesc').innerHTML = linked
+    ? `✅ Подключён${S.tg.name ? ' (' + esc(S.tg.name) + ')' : ''}. Пишите боту траты вроде «1500 обед» — они появятся здесь. Отключить: команда /stop в боте.`
+    : cloudUid
+      ? 'Нажмите кнопку и «Старт» в Telegram — больше ничего не нужно. Бот будет напоминать о платежах, а траты можно записывать прямо в чате: «1500 обед».'
+      : 'Бот напоминает о платежах. <b>Войдите через Google</b> (кнопка вверху) — и подключение займёт одно касание, а траты можно будет записывать прямо в чате: «1500 обед».';
+}
 $('tgLink').onclick = async () => {
+  const cloudUid = window.SBCloud && window.SBCloud.uid();
+  if(cloudUid && TG_BOT){
+    if(S.tg && S.tg.linked){ window.open(`https://t.me/${TG_BOT}`, '_blank', 'noopener'); return; }
+    const w = window.open('', '_blank');           // open now: browsers allow pop-ups only right after a click
+    const token = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+    S.tg = {token, exp: Date.now() + 15*60*1000};
+    save();
+    try { await window.SBCloud.flush(); } catch(e){}
+    const url = `https://t.me/${TG_BOT}?start=${cloudUid}_${token}`;
+    if(w) w.location.href = url; else location.href = url;
+    toast('Нажмите «Старт» в Telegram');
+    return;
+  }
+  // without an account: a code with the installments to paste into the chat
   const {code, n} = tgCode();
   if(!n){ toast('Сначала добавьте рассрочки'); return; }
   $('tgCode').value = code;
@@ -1828,6 +1852,8 @@ async function start() {
   }
   async function flush() { if (timer) { clearTimeout(timer); await push(); } }
   window.SBCloud = {
+    uid: () => (user && ready ? user.uid : null),
+    flush: () => { clearTimeout(timer); timer = null; return push(); },
     changed() {
       const json = cloudJSON(SB.get());
       if (json !== lastSeen) { lastSeen = json; localStorage.setItem(LOCAL_AT, String(Date.now())); }
@@ -1841,7 +1867,7 @@ async function start() {
   A.onAuthStateChanged(auth, async u => {
     if (unsub) { unsub(); unsub = null; }
     ready = false; user = u; ref = u ? F.doc(db, 'users', u.uid) : null;
-    paint();
+    paint(); SB.render();
     if (!u) return;
     setSync('Загружаю данные…', 'busy');
     try {
@@ -1863,13 +1889,14 @@ async function start() {
       }
       localStorage.setItem(OWNER, u.uid);
       setSync('Всё сохранено в аккаунте');
+      SB.render();
       // live updates from the user's other devices
       unsub = F.onSnapshot(ref, s => {
         if (!s.exists() || s.metadata.hasPendingWrites) return;
         const r = s.data();
         if (r.device === DEVICE || r.data === lastPushed) return;
         apply(r.data);
-        SB.toast('Данные обновлены с другого устройства');
+        SB.toast(r.device === 'telegram' ? 'Обновлено из Telegram' : 'Данные обновлены с другого устройства');
       }, e => { console.error('[sync] listen', e); setSync('Нет связи с аккаунтом', 'err'); });
     } catch (e) {
       console.error('[sync] load', e);

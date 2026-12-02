@@ -1,17 +1,24 @@
-"""Snowball Telegram bot: reminds students about installment payments.
+"""Snowball Telegram bot: payment reminders and expenses in one message.
 
-The website has no server, so the user links the bot by pasting a code
-that the site generates ("SB1:..."): it carries only the installments
-(name, monthly amount, payment day, first and last month) and what is
-already paid this month.
+Two ways to link a chat:
+  * Account (preferred): the user signs in on the site with Google and taps
+    "Подключить Telegram". The site opens t.me/<bot>?start=<uid>_<token>;
+    the bot checks the token in the user's data in Firestore and links the
+    chat. Then the bot reads installments from the account, "✅ Оплатил"
+    marks the payment on the site, and a message like "1500 обед" adds an
+    expense to the site. Needs bot/service-account.json (see README).
+  * Code (without an account): the site generates "SB1:..." with the
+    installments only, the user pastes it into the chat. Reminders only.
 
-Run:  BOT_TOKEN=123:abc python bot/bot.py
-Only the Python standard library is used.
+Run:  python bot/bot.py   (token in bot/.env: BOT_TOKEN=...)
 """
 import base64
 import calendar
 import json
 import os
+import random
+
+import string
 import sys
 import time
 import urllib.error
@@ -20,6 +27,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from expense import date_str, guess_category, parse as parse_expense
+
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("SNOWBALL_DATA", HERE / "data.json"))
 TZ = timezone(timedelta(hours=5))  # Kazakhstan, single time zone since 2024
@@ -27,6 +36,8 @@ SEND_HOUR = 9
 LEADS = {0: "в день платежа", 1: "за 1 день", 3: "за 3 дня"}
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
 MONTHS_NOM = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"]
+SITE = "https://zhumazhannz.github.io/snowball/"
+CLOUD = None  # cloud.Cloud when bot/service-account.json is present
 
 
 def load_env():
@@ -91,7 +102,19 @@ def active(it, m):
     return it["start"] <= m <= it["end"]
 
 
-# ---------------- site code ----------------
+def uid8():
+    return "".join(random.choices(string.ascii_lowercase + string.digits, k=8))
+
+
+# ---------------- site data -> the shape the reminder code uses ----------------
+def view_of(state):
+    items = [{"id": str(it["id"]), "name": it.get("name") or "Рассрочка", "monthly": float(it.get("monthly") or 0),
+              "day": max(1, min(31, int(it.get("day") or 1))), "start": int(it["startM"]), "end": int(it["endM"])}
+             for it in state.get("installments", []) if "startM" in it and "endM" in it]
+    lead = int(state.get("remindLead") or 1)
+    return {"items": items, "paid": state.get("paid", {}), "lead": lead if lead in LEADS else 1}
+
+
 def parse_code(text):
     """'SB1:<base64url json>' -> chat data. Raises ValueError with a user-facing message."""
     text = "".join(text.split())
@@ -142,16 +165,39 @@ def lead_kb(cur):
     return {"inline_keyboard": [[{"text": ("• " if k == cur else "") + v, "callback_data": f"lead:{k}"} for k, v in LEADS.items()]]}
 
 
+def exp_kb(eid):
+    return {"inline_keyboard": [[{"text": "🏷 Другая категория", "callback_data": f"cm:{eid}"},
+                                 {"text": "↩️ Отменить", "callback_data": f"u:{eid}"}]]}
+
+
+def cats_kb(eid, cats):
+    rows, row = [], []
+    for c in cats[:12]:
+        row.append({"text": c["name"], "callback_data": f"c:{eid}:{c['id']}"})
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    return {"inline_keyboard": rows}
+
+
+HOWTO_EXP = (
+    "<b>Записать трату</b> — просто напишите сумму и что купили:\n"
+    "<code>1500 обед</code> · <code>3000 такси</code> · <code>2,5к продукты</code> · <code>вчера 1200 кофе</code>\n"
+    "Категорию я подберу сам, трата сразу появится на сайте."
+)
 HELP = (
-    "Я напоминаю о платежах по рассрочкам из <b>Snowball</b>.\n\n"
+    "Я помогаю с <b>Snowball</b>: напоминаю о платежах по рассрочкам и записываю траты.\n\n"
     "<b>Как подключить</b>\n"
-    "1. На сайте откройте вкладку «Рассрочки» → «Подключить Telegram».\n"
-    "2. Код скопируется сам — вставьте его сюда и отправьте.\n\n"
-    "Когда добавите или закроете рассрочку на сайте, просто пришлите новый код.\n\n"
+    f"Откройте сайт {SITE}, войдите через Google и нажмите «Подключить Telegram» во вкладке «Рассрочки». Всё.\n\n"
+    + HOWTO_EXP + "\n\n"
     "/list — платежи этого месяца\n"
     "/when — когда напоминать\n"
-    "/stop — удалить мои данные"
+    "/stop — отключить бота"
 )
+NOT_LINKED = ("Чтобы записывать траты, подключите бота к аккаунту: откройте сайт "
+              f"{SITE}, войдите через Google и нажмите «Подключить Telegram» во вкладке «Рассрочки».")
 
 
 # ---------------- reminders ----------------
@@ -179,6 +225,10 @@ def due_reminders(chat, today):
 
 
 # ---------------- telegram api ----------------
+class Blocked(Exception):
+    pass
+
+
 def api(method, **params):
     data = urllib.parse.urlencode({k: json.dumps(v) if isinstance(v, (dict, list)) else v for k, v in params.items()}).encode()
     try:
@@ -194,15 +244,81 @@ def api(method, **params):
     return None
 
 
-class Blocked(Exception):
-    pass
-
-
 def send(chat_id, text, kb=None):
     params = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
     if kb:
         params["reply_markup"] = kb
     return api("sendMessage", **params)
+
+
+def edit(chat_id, message_id, text, kb=None):
+    params = {"chat_id": chat_id, "message_id": message_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
+    params["reply_markup"] = kb or {"inline_keyboard": []}
+    return api("editMessageText", **params)
+
+
+# ---------------- account (cloud) helpers ----------------
+def cloud_fail(cid, err):
+    print(f"[cloud] {err!r}", file=sys.stderr)
+    send(cid, "Не получилось связаться с сайтом 😕 Попробуйте ещё раз через минуту.")
+
+
+def link_chat(db, cid, payload, who):
+    if not CLOUD:
+        send(cid, "Подключение через аккаунт пока не настроено. " + HELP)
+        return
+    uid, _, token = payload.rpartition("_")
+    if not uid or not token:
+        send(cid, "👋 Привет! " + HELP)
+        return
+
+    def apply(state):
+        tg = state.get("tg") or {}
+        if tg.get("token") != token or tg.get("exp", 0) < time.time() * 1000:
+            return False
+        state["tg"] = {"linked": True, "name": who, "at": int(time.time() * 1000)}
+        return True
+
+    try:
+        ok, state = CLOUD.change(uid, apply)
+    except Exception as err:  # noqa: BLE001
+        print(f"[link] {err!r}", file=sys.stderr)
+        ok, state = False, None
+    if not ok:
+        send(cid, "Ссылка устарела или уже использована. Нажмите «Подключить Telegram» на сайте ещё раз.")
+        return
+    for other, ch in list(db["chats"].items()):  # one chat per account
+        if ch.get("uid") == uid and other != cid:
+            db["chats"].pop(other)
+    db["chats"][cid] = {"uid": uid, "sent": db["chats"].get(cid, {}).get("sent", {})}
+    v = view_of(state)
+    send(cid, "Готово ✅ Telegram подключён к вашему аккаунту Snowball.\n\n" + HOWTO_EXP + "\n\n"
+         f"О платежах напомню {LEADS[v['lead']]} в {SEND_HOUR}:00.\n\n" + month_summary(v, mi(now())))
+
+
+def add_expense(cid, chat, text):
+    p = parse_expense(text)
+    if not p:
+        return False
+    amount, note, days_ago = p
+    today = now().date()
+
+    def apply(state):
+        cats = state.get("categories", [])
+        cat = guess_category(note, cats)
+        e = {"id": uid8(), "amount": amount, "cat": cat, "date": date_str(today, days_ago), "note": note}
+        state.setdefault("expenses", []).append(e)
+        name = next((c["name"] for c in cats if c["id"] == cat), "Другое")
+        return e, name
+
+    try:
+        (e, cname), _ = CLOUD.change(chat["uid"], apply)
+    except Exception as err:  # noqa: BLE001
+        cloud_fail(cid, err)
+        return True
+    when = {0: "сегодня", 1: "вчера", 2: "позавчера"}[days_ago]
+    send(cid, f"✅ <b>{money(amount)}</b> · {cname}" + (f" · {note}" if note else "") + f" · {when}", exp_kb(e["id"]))
+    return True
 
 
 # ---------------- handlers ----------------
@@ -211,14 +327,19 @@ def handle_message(db, msg):
     text = (msg.get("text") or "").strip()
     chat = db["chats"].get(cid)
     cmd = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
+    linked = bool(chat and chat.get("uid") and CLOUD)
 
+    if cmd == "/start" and len(text.split()) > 1:
+        frm = msg.get("from", {})
+        link_chat(db, cid, text.split()[1], frm.get("first_name") or frm.get("username") or "Telegram")
+        return
     if "SB1:" in text:
         try:
             new = parse_code(text)
         except ValueError:
             send(cid, "Код не читается 🤔 Скопируйте его на сайте ещё раз целиком и пришлите сюда.")
             return
-        if chat:  # keep payment marks made in the bot
+        if chat and not chat.get("uid"):  # keep payment marks made in the bot
             for k, ids in chat.get("paid", {}).items():
                 new["paid"].setdefault(k, [])
                 new["paid"][k] = sorted(set(new["paid"][k]) | set(ids))
@@ -230,41 +351,111 @@ def handle_message(db, msg):
         return
     if cmd in ("/start", "/help"):
         send(cid, ("👋 Привет! " if cmd == "/start" else "") + HELP)
-    elif cmd == "/list":
-        send(cid, month_summary(chat, mi(now())) if chat else "Сначала пришлите код с сайта Snowball. /help")
-    elif cmd == "/when":
-        if chat:
-            send(cid, "Когда напоминать о платеже?", lead_kb(chat.get("lead", 1)))
+    elif cmd in ("/list", "/when"):
+        if linked:
+            try:
+                state, _ = CLOUD.load(chat["uid"])
+            except Exception as err:  # noqa: BLE001
+                cloud_fail(cid, err)
+                return
+            v = view_of(state or {})
+        elif chat:
+            v = chat
         else:
-            send(cid, "Сначала пришлите код с сайта Snowball. /help")
+            send(cid, NOT_LINKED)
+            return
+        if cmd == "/list":
+            send(cid, month_summary(v, mi(now())))
+        else:
+            send(cid, "Когда напоминать о платеже?", lead_kb(v.get("lead", 1)))
     elif cmd == "/stop":
+        if linked:
+            try:
+                CLOUD.change(chat["uid"], lambda st: st.pop("tg", None))
+            except Exception as err:  # noqa: BLE001
+                print(f"[stop] {err!r}", file=sys.stderr)
         db["chats"].pop(cid, None)
-        send(cid, "Данные удалены, напоминаний больше не будет. Чтобы вернуться — пришлите код с сайта.")
+        send(cid, "Бот отключён, напоминаний больше не будет. Подключить снова — кнопкой на сайте.")
+    elif linked and add_expense(cid, chat, text):
+        pass
+    elif parse_expense(text):
+        send(cid, NOT_LINKED)
     else:
-        send(cid, "Пришлите код с сайта Snowball (он начинается с SB1:) или выберите команду: /list, /when, /stop, /help")
+        send(cid, (HOWTO_EXP if linked else NOT_LINKED) + "\n\nКоманды: /list, /when, /stop, /help")
 
 
 def handle_callback(db, cb):
     cid = str(cb["message"]["chat"]["id"])
+    mid = cb["message"]["message_id"]
     chat = db["chats"].get(cid)
     data = cb.get("data", "")
     note = ""
-    if not chat:
-        note = "Данных нет — пришлите код с сайта"
-    elif data.startswith("paid:"):
-        _, iid, m = data.split(":")
-        lst = chat.setdefault("paid", {}).setdefault(mkey(int(m)), [])
-        if iid not in lst:
-            lst.append(iid)
-        it = next((x for x in chat["items"] if x["id"] == iid), None)
-        note = "Отмечено ✅"
-        if it:
-            api("editMessageReplyMarkup", chat_id=cid, message_id=cb["message"]["message_id"], reply_markup={"inline_keyboard": []})
-            send(cid, f"✅ {it['name']} за {MONTHS_NOM[int(m) % 12]} — оплачено.\nНе забудьте отметить это и на сайте.")
-    elif data.startswith("lead:"):
-        chat["lead"] = int(data[5:]) if int(data[5:]) in LEADS else 1
-        note = f"Буду напоминать {LEADS[chat['lead']]}"
-        api("editMessageReplyMarkup", chat_id=cid, message_id=cb["message"]["message_id"], reply_markup=lead_kb(chat["lead"]))
+    linked = bool(chat and chat.get("uid") and CLOUD)
+    try:
+        if not chat:
+            note = "Бот не подключён — нажмите «Подключить Telegram» на сайте"
+        elif data.startswith("paid:"):
+            _, iid, m = data.split(":")
+            m = int(m)
+            if linked:
+                def mark(state):
+                    lst = state.setdefault("paid", {}).setdefault(mkey(m), [])
+                    if iid not in lst:
+                        lst.append(iid)
+                    return next((x.get("name") for x in state.get("installments", []) if str(x["id"]) == iid), None)
+                name, _ = CLOUD.change(chat["uid"], mark)
+            else:
+                lst = chat.setdefault("paid", {}).setdefault(mkey(m), [])
+                if iid not in lst:
+                    lst.append(iid)
+                name = next((x["name"] for x in chat["items"] if x["id"] == iid), None)
+            note = "Отмечено ✅"
+            api("editMessageReplyMarkup", chat_id=cid, message_id=mid, reply_markup={"inline_keyboard": []})
+            if name:
+                send(cid, f"✅ {name} за {MONTHS_NOM[m % 12]} — оплачено." + ("\nНа сайте тоже отмечено." if linked else "\nНе забудьте отметить это и на сайте."))
+        elif data.startswith("lead:"):
+            k = int(data[5:]) if int(data[5:]) in LEADS else 1
+            if linked:
+                CLOUD.change(chat["uid"], lambda st: st.__setitem__("remindLead", str(k)))
+            else:
+                chat["lead"] = k
+            note = f"Буду напоминать {LEADS[k]}"
+            api("editMessageReplyMarkup", chat_id=cid, message_id=mid, reply_markup=lead_kb(k))
+        elif linked and data.startswith("cm:"):
+            state, _ = CLOUD.load(chat["uid"])
+            api("editMessageReplyMarkup", chat_id=cid, message_id=mid, reply_markup=cats_kb(data[3:], (state or {}).get("categories", [])))
+        elif linked and data.startswith("c:"):
+            _, eid, cat = data.split(":")
+
+            def set_cat(state):
+                e = next((x for x in state.get("expenses", []) if x["id"] == eid), None)
+                if not e:
+                    return None
+                e["cat"] = cat
+                c = next((c["name"] for c in state.get("categories", []) if c["id"] == cat), "Другое")
+                return e, c
+            res, _ = CLOUD.change(chat["uid"], set_cat)
+            if res:
+                e, cname = res
+                edit(cid, mid, f"✅ <b>{money(e['amount'])}</b> · {cname}" + (f" · {e['note']}" if e.get("note") else ""), exp_kb(eid))
+                note = f"Категория: {cname}"
+            else:
+                note = "Эту трату уже удалили"
+        elif linked and data.startswith("u:"):
+            eid = data[2:]
+
+            def undo(state):
+                before = len(state.get("expenses", []))
+                state["expenses"] = [x for x in state.get("expenses", []) if x["id"] != eid]
+                return before != len(state["expenses"])
+            removed, _ = CLOUD.change(chat["uid"], undo)
+            edit(cid, mid, "↩️ Трата отменена" if removed else "Эту трату уже удалили")
+            note = "Отменено" if removed else ""
+    except Blocked:
+        raise
+    except Exception as err:  # noqa: BLE001
+        print(f"[callback] {err!r}", file=sys.stderr)
+        note = "Не получилось — попробуйте ещё раз"
     api("answerCallbackQuery", callback_query_id=cb["id"], text=note)
 
 
@@ -275,19 +466,31 @@ def run_reminders(db, moment=None):
     today = moment.date()
     sent = 0
     for cid, chat in list(db["chats"].items()):
-        done = chat.setdefault("sent", {})
-        for text, it, m in due_reminders(chat, today):
-            key = f"{it['id']}:{m}:{today.isoformat()}"
-            if key in done:
+        if chat.get("uid"):
+            if not CLOUD or chat.get("checked") == today.isoformat():
                 continue
             try:
+                state, _ = CLOUD.load(chat["uid"])
+            except Exception as err:  # noqa: BLE001 - try again on the next loop
+                print(f"[reminders] {err!r}", file=sys.stderr)
+                continue
+            view = view_of(state or {})
+        else:
+            view = chat
+        done = chat.setdefault("sent", {})
+        try:
+            for text, it, m in due_reminders(view, today):
+                key = f"{it['id']}:{m}:{today.isoformat()}"
+                if key in done:
+                    continue
                 if send(cid, text, paid_kb(it, m)) is not None:
                     done[key] = 1
                     sent += 1
-            except Blocked:
-                db["chats"].pop(cid, None)
-                break
-        # forget marks older than 40 days
+        except Blocked:
+            db["chats"].pop(cid, None)
+            continue
+        if chat.get("uid"):
+            chat["checked"] = today.isoformat()
         cutoff = (today - timedelta(days=40)).isoformat()
         for k in [k for k in done if k.rsplit(":", 1)[-1] < cutoff]:
             del done[k]
@@ -295,8 +498,11 @@ def run_reminders(db, moment=None):
 
 
 def main():
+    global CLOUD
     if not TOKEN:
-        sys.exit("Нет BOT_TOKEN. Создайте бота у @BotFather и запустите: BOT_TOKEN=... python bot/bot.py")
+        sys.exit("Нет BOT_TOKEN. Создайте бота у @BotFather и впишите токен в bot/.env")
+    from cloud import try_cloud
+    CLOUD = try_cloud()
     db = load()
     me = api("getMe")
     if not me:
@@ -304,10 +510,10 @@ def main():
     api("setMyCommands", commands=[
         {"command": "list", "description": "Платежи этого месяца"},
         {"command": "when", "description": "Когда напоминать"},
-        {"command": "stop", "description": "Удалить мои данные"},
-        {"command": "help", "description": "Как подключить"},
+        {"command": "stop", "description": "Отключить бота"},
+        {"command": "help", "description": "Как пользоваться"},
     ])
-    print(f"Бот @{me['username']} запущен. Ctrl+C — остановить.")
+    print(f"Бот @{me['username']} запущен. Аккаунты Snowball: {'подключены' if CLOUD else 'нет service-account.json — только коды'}. Ctrl+C — остановить.")
     while True:
         updates = api("getUpdates", offset=db.get("offset", 0), timeout=30, allowed_updates=["message", "callback_query"]) or []
         for u in updates:
