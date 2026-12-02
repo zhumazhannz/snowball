@@ -1003,7 +1003,8 @@ $('autoSplit').onclick = () => {
   Object.keys(groups).forEach(g=>{
     const cs = S.categories.filter(c=>(c.group||'want')===g);
     if(!cs.length) return;
-    const each = Math.floor(free*groups[g]/cs.length/500)*500;
+    const step = free < 50000 ? 100 : 500; // small budgets: finer rounding so limits don't drop to 0
+    const each = Math.floor(free*groups[g]/cs.length/step)*step;
     cs.forEach(c=>c.limit = each);
   });
   toast('Бюджет распределён по правилу 50/30/20'); render();
