@@ -193,6 +193,27 @@
   .rembar.soft{background:var(--amber-soft)}
   .rembar span{flex:1;min-width:220px}
 
+  /* account */
+  .acct{position:relative;margin-left:8px}
+  .acct-btn{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 4px;border-radius:999px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600;font-size:14px}
+  .acct-btn:hover{border-color:var(--line-2)}
+  #acctAva{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--cream);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;overflow:hidden;flex:none}
+  #acctAva img{width:100%;height:100%;object-fit:cover}
+  .acct.out #acctAva{background:var(--sand);color:var(--ink)}
+  .acct.out #acctAva::before{content:"";width:16px;height:16px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23FFC107' d='M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z'/%3E%3Cpath fill='%23FF3D00' d='m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z'/%3E%3Cpath fill='%234CAF50' d='M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z'/%3E%3Cpath fill='%231976D2' d='M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z'/%3E%3C/svg%3E")}
+  .acct.in .acct-txt{display:none}
+  .acct.in .acct-btn{padding:0 4px}
+  .acct-menu{position:absolute;right:0;top:46px;width:260px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 12px 32px rgba(21,28,26,.12);padding:14px;display:grid;gap:10px;z-index:30}
+  .acct-menu[hidden]{display:none}
+  .acct-who{display:grid;gap:2px;font-size:15px;min-width:0}
+  .acct-who small{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+  .acct-sync{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+  .acct-sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green);flex:none}
+  .acct-sync.busy::before{background:var(--amber)}
+  .acct-sync.err::before{background:var(--rust)}
+  header.top .bar > .month-pick{margin-left:auto}
+  @media(max-width:640px){ .acct .acct-txt{display:none} .acct-btn{padding:0 4px} .acct{margin-left:6px} .month-pick span{min-width:92px} }
+
   /* telegram */
   .tgbox{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:18px;padding-top:18px;border-top:1px solid rgba(244,243,238,.14)}
   .tgbox b{font-size:16px}
@@ -375,6 +396,14 @@
       <span id="mLabel"></span>
       <button id="mNext" title="Следующий месяц">›</button>
     </div>
+    <div class="acct" id="acct" hidden>
+      <button class="acct-btn" id="acctBtn" type="button"><span id="acctAva"></span><span class="acct-txt" id="acctTxt">Войти</span></button>
+      <div class="acct-menu" id="acctMenu" hidden>
+        <div class="acct-who"><b id="acctName"></b><small id="acctMail"></small></div>
+        <div class="acct-sync" id="acctSync"></div>
+        <button class="btn ghost sm" id="acctOut" type="button">Выйти</button>
+      </div>
+    </div>
   </div>
   <nav class="tabs" id="tabs">
     <button data-v="overview" class="on">Обзор</button>
@@ -400,6 +429,7 @@
       <div class="acts">
         <button class="btn mint" data-go="budget">Добавить доходы</button>
         <button class="btn ghost" id="loadDemo">Показать пример</button>
+        <button class="btn ghost" id="welcomeLogin" hidden>Войти через Google</button>
       </div>
     </div>
 
@@ -707,7 +737,7 @@
 </main>
 
 <footer>
-  <span>Snowball · студенческий проект · данные хранятся только в вашем браузере</span>
+  <span>Snowball · студенческий проект · <span id="footStore">данные хранятся только в вашем браузере</span></span>
   <span><button id="exportBtn">Скачать копию данных</button><button id="importBtn">Загрузить копию</button><button id="resetBtn">Удалить все данные</button></span>
   <input type="file" id="importFile" accept="application/json" hidden>
 </footer>
@@ -734,7 +764,7 @@ const blank = () => ({
 });
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch(e){ S = blank(); }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} window.SBCloud && window.SBCloud.changed(); };
 
 /* ================= helpers ================= */
 const $ = id => document.getElementById(id);
@@ -1701,6 +1731,152 @@ $('tabs').addEventListener('click', e => { if(e.target.dataset.v==='learn' && OP
 
 document.querySelector('#expForm [name=date]').value = todayStr();
 render();
+// bridge for the sync module below
+window.SB = { get: () => S, set: d => { S = d; render(); }, blank, toast, render };
+</script>
+<!-- ================= account & sync (Firebase) ================= -->
+<script type="module">
+// Настройки веб-приложения из Firebase (Project settings → Your apps). Это не секрет:
+// доступ к данным защищают правила базы (firestore.rules).
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBPRTlMHb8oe0RbC-jC38ElV_6TsZEMZ_g",
+  authDomain: "snowball-dbc03.firebaseapp.com",
+  projectId: "snowball-dbc03",
+  storageBucket: "snowball-dbc03.firebasestorage.app",
+  messagingSenderId: "955101118262",
+  appId: "1:955101118262:web:3e2b95743cf8c1a086fd97",
+};
+
+const $ = id => document.getElementById(id);
+if (FIREBASE_CONFIG) start().catch(err => console.error('[sync]', err));
+
+async function start() {
+  const V = '10.12.2', base = `https://www.gstatic.com/firebasejs/${V}/`;
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js'),
+  ]);
+  const app = initializeApp(FIREBASE_CONFIG);
+  const auth = A.getAuth(app);
+  auth.languageCode = 'ru';
+  const db = F.getFirestore(app);
+  const SB = window.SB;
+
+  // the device id lets us ignore our own writes coming back from the server
+  const DEVICE = localStorage.getItem('snowball_device') || Math.random().toString(36).slice(2, 12);
+  localStorage.setItem('snowball_device', DEVICE);
+  const LOCAL_AT = 'snowball_local_at', OWNER = 'snowball_owner';
+
+  // what goes to the cloud: everything except raw bank-statement operations
+  const cloudJSON = st => { const { txns, ...rest } = st; return JSON.stringify(rest); };
+  const isEmpty = st => !st.incomes.length && !st.installments.length && !st.expenses.length;
+
+  let user = null, ref = null, unsub = null, timer = null, lastPushed = null, lastSeen = cloudJSON(SB.get()), ready = false;
+
+  /* ---------- UI ---------- */
+  const box = $('acct');
+  box.hidden = false;
+  $('welcomeLogin').hidden = false;
+  const setSync = (txt, cls = '') => { $('acctSync').textContent = txt; $('acctSync').className = 'acct-sync ' + cls; };
+  function paint() {
+    box.classList.toggle('in', !!user); box.classList.toggle('out', !user);
+    $('welcomeLogin').hidden = !!user;
+    $('footStore').textContent = user ? 'данные хранятся в вашем аккаунте и в этом браузере' : 'данные хранятся только в вашем браузере';
+    if (!user) { $('acctAva').innerHTML = ''; $('acctTxt').textContent = 'Войти'; $('acctMenu').hidden = true; return; }
+    const name = user.displayName || user.email || 'Аккаунт';
+    $('acctAva').innerHTML = user.photoURL ? `<img src="${user.photoURL}" alt="" referrerpolicy="no-referrer">` : name[0].toUpperCase();
+    $('acctName').textContent = name; $('acctMail').textContent = user.email || '';
+  }
+  async function login() {
+    const p = new A.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    try { await A.signInWithPopup(auth, p); }
+    catch (e) {
+      if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')
+        return A.signInWithRedirect(auth, p).catch(err => SB.toast('Не получилось войти: ' + (err.code || err.message)));
+      if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') SB.toast('Не получилось войти: ' + (e.code || e.message));
+    }
+  }
+  $('acctBtn').onclick = e => { e.stopPropagation(); if (!user) login(); else $('acctMenu').hidden = !$('acctMenu').hidden; };
+  $('welcomeLogin').onclick = login;
+  document.addEventListener('click', e => { if (!box.contains(e.target)) $('acctMenu').hidden = true; });
+  $('acctOut').onclick = async () => {
+    const wipe = confirm('Выйти из аккаунта.\n\nУдалить данные с этого устройства? Они останутся в аккаунте.\nОК — удалить с устройства, Отмена — оставить.');
+    await flush();
+    await A.signOut(auth);
+    localStorage.removeItem(OWNER);
+    if (wipe) { SB.set(SB.blank()); SB.toast('Вы вышли, данные с устройства удалены'); } else SB.toast('Вы вышли из аккаунта');
+  };
+
+  /* ---------- sync ---------- */
+  function apply(remoteJSON) {
+    const remote = JSON.parse(remoteJSON);
+    remote.txns = SB.get().txns || []; // statement operations never leave this device
+    lastSeen = lastPushed = cloudJSON(remote);
+    SB.set(remote);
+  }
+  async function push() {
+    timer = null;
+    if (!ref) return;
+    const json = cloudJSON(SB.get());
+    if (json === lastPushed) return;
+    setSync('Сохраняю…', 'busy');
+    try {
+      await F.setDoc(ref, { data: json, at: Date.now(), device: DEVICE });
+      lastPushed = json;
+      setSync('Всё сохранено в аккаунте');
+    } catch (e) { console.error('[sync] push', e); setSync('Не удалось сохранить — проверьте интернет', 'err'); }
+  }
+  async function flush() { if (timer) { clearTimeout(timer); await push(); } }
+  window.SBCloud = {
+    changed() {
+      const json = cloudJSON(SB.get());
+      if (json !== lastSeen) { lastSeen = json; localStorage.setItem(LOCAL_AT, String(Date.now())); }
+      if (!ready || json === lastPushed) return;
+      clearTimeout(timer); timer = setTimeout(push, 1200);
+    },
+  };
+  window.addEventListener('pagehide', () => { if (timer) push(); });
+
+  A.getRedirectResult(auth).catch(e => SB.toast('Не получилось войти: ' + (e.code || e.message)));
+  A.onAuthStateChanged(auth, async u => {
+    if (unsub) { unsub(); unsub = null; }
+    ready = false; user = u; ref = u ? F.doc(db, 'users', u.uid) : null;
+    paint();
+    if (!u) return;
+    setSync('Загружаю данные…', 'busy');
+    try {
+      const snap = await F.getDoc(ref);
+      const local = SB.get(), localJSON = cloudJSON(local);
+      if (!snap.exists()) {
+        ready = true; await push();
+        if (!isEmpty(local)) SB.toast('Данные с этого устройства сохранены в аккаунте');
+      } else {
+        const r = snap.data();
+        const mine = localStorage.getItem(OWNER) === u.uid;
+        const localAt = +localStorage.getItem(LOCAL_AT) || 0;
+        let takeRemote;
+        if (r.data === localJSON || isEmpty(local)) takeRemote = true;
+        else if (mine) takeRemote = r.at >= localAt;
+        else takeRemote = confirm('В аккаунте уже есть данные, и на этом устройстве тоже.\n\nОК — взять данные из аккаунта (данные устройства заменятся).\nОтмена — сохранить в аккаунт данные с этого устройства.');
+        ready = true;
+        if (takeRemote) { apply(r.data); lastPushed = r.data; } else await push();
+      }
+      localStorage.setItem(OWNER, u.uid);
+      setSync('Всё сохранено в аккаунте');
+      // live updates from the user's other devices
+      unsub = F.onSnapshot(ref, s => {
+        if (!s.exists() || s.metadata.hasPendingWrites) return;
+        const r = s.data();
+        if (r.device === DEVICE || r.data === lastPushed) return;
+        apply(r.data);
+        SB.toast('Данные обновлены с другого устройства');
+      }, e => { console.error('[sync] listen', e); setSync('Нет связи с аккаунтом', 'err'); });
+    } catch (e) {
+      console.error('[sync] load', e);
+      setSync(e.code === 'permission-denied' ? 'Нет доступа к базе — проверьте правила' : 'Не удалось загрузить — проверьте интернет', 'err');
+    }
+  });
+}
 </script>
 </body>
 </html>
